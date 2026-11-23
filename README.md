@@ -40,6 +40,12 @@ docker compose ps
 
 Caddy는 Let's Encrypt의 `shortlived` 인증서를 발급하고 갱신한다. 인증서 상태를 보존하도록 `caddy_data` 볼륨을 유지한다. 외부에서 `https://<API_HOST>/api/health`가 신뢰 가능한 TLS로 HTTP 200을 반환하는지 확인한 뒤, Vercel의 `VITE_API_BASE_URL`에 `https://<API_HOST>`를 지정하고 다시 배포한다.
 
+### GitHub Actions 배포
+
+GHCR 패키지의 **Manage Actions access**에서 이 저장소에 **Write** 권한을 준다. AWS IAM에 GitHub OIDC 공급자(`https://token.actions.githubusercontent.com`, 대상 `sts.amazonaws.com`)를 등록하고, [신뢰 정책](docs/iam/github-deploy-trust.json)과 [권한 정책](docs/iam/github-deploy-permissions.json)을 적용한 `sheet-scroller-github-deploy` 역할을 만든다. 저장소의 Actions 변수 `AWS_DEPLOY_ROLE_ARN`, `EC2_INSTANCE_ID`, `API_BASE_URL`은 해당 역할과 EC2 배포 대상을 가리킨다.
+
+`main`의 백엔드 또는 배포 파일이 바뀌면 워크플로가 헬스체크를 거친 이미지를 GHCR에 커밋 SHA로 게시한다. 이어서 SSM으로 EC2의 Compose 배포를 갱신하고 HTTPS health를 확인한다. EC2에서 배포 검증에 실패하면 직전 이미지와 설정 파일을 복원한다.
+
 ## 프런트엔드 템플릿
 
 This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.

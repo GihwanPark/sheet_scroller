@@ -1,4 +1,4 @@
-name: Backend image
+name: Backend deploy
 
 on:
   push:
@@ -8,6 +8,10 @@ on:
       - 'deploy/**'
       - '.github/workflows/backend.yml'
   workflow_dispatch:
+
+concurrency:
+  group: backend-production
+  cancel-in-progress: false
 
 jobs:
   publish:
@@ -54,3 +58,60 @@ jobs:
           printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
           docker push "$BACKEND_IMAGE"
           printf 'Published `%s`\n' "$BACKEND_IMAGE" >> "$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_REGION: ap-northeast-2
+      EC2_INSTANCE_ID: ${{ vars.EC2_INSTANCE_ID }}
+      API_BASE_URL: ${{ vars.API_BASE_URL }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Update the EC2 deployment
+        shell: bash
+        run: |
+          : "${EC2_INSTANCE_ID:?Set the EC2_INSTANCE_ID repository variable}"
+          : "${API_BASE_URL:?Set the API_BASE_URL repository variable}"
+          image="ghcr.io/${GITHUB_REPOSITORY,,}:$GITHUB_SHA"
+          parameters=$(
+            {
+              echo 'set -eu'
+              echo 'stage=$(mktemp -d)'
+              echo 'trap '\''rm -rf -- "$stage"'\'' EXIT'
+              for file in rollout.sh compose.yaml Caddyfile; do
+                printf 'printf "%%s" "%s" | base64 -d > "$stage/%s"\n' "$(base64 -w0 "deploy/$file")" "$file"
+              done
+              printf 'bash "$stage/rollout.sh" "%s" "$stage"\n' "$image"
+            } | jq -Rs '{commands: [.] }'
+          )
+          command_id=$(aws ssm send-command \
+            --document-name AWS-RunShellScript --instance-ids "$EC2_INSTANCE_ID" \
+            --parameters "$parameters" --query Command.CommandId --output text)
+          for attempt in {1..120}; do
+            status=$(aws ssm get-command-invocation --command-id "$command_id" \
+              --instance-id "$EC2_INSTANCE_ID" --query Status --output text 2>&1) || {
+              if [[ "$status" != *InvocationDoesNotExist* ]]; then echo "$status" >&2; exit 1; fi
+            }
+            case "$status" in
+              Success|Cancelled|TimedOut|Failed|Cancelling) break ;;
+            esac
+            sleep 5
+          done
+          aws ssm get-command-invocation --command-id "$command_id" --instance-id "$EC2_INSTANCE_ID" \
+            --query '{Status:Status,Output:StandardOutputContent,Error:StandardErrorContent}'
+          [[ "$status" == Success ]]
+          curl --fail --silent --show-error --retry 5 --retry-all-errors --max-time 5 \
+            "${API_BASE_URL%/}/api/health" | jq -e '.status == "ok"'
