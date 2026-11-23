@@ -71,12 +71,12 @@ POST	/api/scores/analyze	multipart MusicXML 업로드 → 음악 구조 분석 �
 분석 성공 응답의 최소 의미: 마디 배열 인덱스/순서, 원본에 표기된 마디 번호(참고용), quarterLength 길이, 필요 시 박자표 정보. API는 JSON 타입과 오류 응답을 Phase 2에서 테스트 악보로 검증한 뒤 확정한다. 표시 마디 번호가 중복되거나 pickup이 있는 경우를 위해 번호만으로 마디를 연결하지 않는다. 원본 악보 XML을 API 응답에 복제할 필요는 없다.
 6. Phase별 실행 계획
 사용 요청 형식: PLAN.md의 Phase N 진행해줘. 완료 기준을 실행 가능한 범위에서 검증하고, 변경 파일·테스트 결과·남은 수동 확인을 보고해줘.
-## Phase 0 — 개발 환경 기준선 (완료 여부 확인)
+## Phase 0 — 개발 환경 기준선 (완료)
 - 기존 Vite+React+TypeScript, Python 가상환경, FastAPI 실행 확인; Git 구조와 .gitignore 확인.
 - 프론트 npm run build, 백엔드 GET /api/health가 동작하는지 확인한다. 기존 프로젝트 파일은 임의 재생성하지 않는다.
 - 완료 기준: 프론트 빌드 성공, FastAPI 로컬 health 200, .venv/·`node_modules/` 추적 제외. 이미 완료한 항목은 재작업하지 않는다.
 
-  ## Phase 1 — Docker, Vercel + AWS EC2 초기 배포 및 CI/CD
+  ## Phase 1 — Docker, Vercel + AWS EC2 초기 배포 및 CI/CD(완료)
 
 작업 순서는 **1-1 Docker → 1-2 Vercel → 1-3a Actions 이미지 빌드·게시 → 1-3b AWS EC2 → 1-4 EC2 배포 자동화**로 진행한다. Vercel에서 배포된 HTTPS API에 연결하는 검증은 1-3b의 API 주소가 준비되면 수행한다.
 
@@ -90,7 +90,7 @@ POST	/api/scores/analyze	multipart MusicXML 업로드 → 음악 구조 분석 �
 - Vercel은 frontend/ 변경 시만 배포되도록 설정한다. 백엔드 경로 필터와 공통 파일 변경 예외를 문서화한다. 최초 배포 및 자동 배포 검증을 구분한다.
 - 완료 기준: 로컬 Docker health 200; EC2 HTTPS /api/health 200; 배포된 Vercel 프론트에서 API health 성공; 프론트만/백엔드만 변경한 커밋에서 각각의 배포만 실행됨; CI/CD 실행 결과와 배포된 이미지 SHA 확인; 보안 그룹 설정 확인. AWS 승인·도메인·TLS·외부 연결 미완료 시 미검증/미완료로 보고한다.
 
-  ## Phase 2 — music21·OSMD 데이터 매핑 기술 검증
+  ## Phase 2 — music21·OSMD 데이터 매핑 기술 검증(완료)
 - 라이선스 문제가 없는 소규모 테스트 MusicXML 준비/생성: 정상 4/4, 3/4, 6/8, pickup.
 - music21에서 기보 순서의 마디 배열, 실제 마디 길이(quarterLength) 및 표시 번호 추출 실험.
 - OSMD에서 렌더링된 마디 순서와 DOM/그래픽 위치 접근 가능 여부 실험; 재렌더링 후 좌표 갱신 검증.

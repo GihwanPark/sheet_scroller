@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="4.0">
+  <part-list><score-part id="P1"><part-name>Drums</part-name></score-part></part-list>
+  <part id="P1">
+    <measure number="1">
+      <attributes><divisions>2</divisions><time><beats>6</beats><beat-type>8</beat-type></time><clef><sign>percussion</sign></clef></attributes>
+      <note><unpitched><display-step>C</display-step><display-octave>5</display-octave></unpitched><duration>3</duration><type>quarter</type><dot/></note>
+      <note><rest/><duration>3</duration><type>quarter</type><dot/></note>
+    </measure>
+    <measure number="1">
+      <note><unpitched><display-step>C</display-step><display-octave>5</display-octave></unpitched><duration>1</duration><type>eighth</type></note>
+      <note><rest/><duration>1</duration><type>eighth</type></note>
+      <note><unpitched><display-step>C</display-step><display-octave>5</display-octave></unpitched><duration>1</duration><type>eighth</type></note>
+      <note><unpitched><display-step>C</display-step><display-octave>5</display-octave></unpitched><duration>3</duration><type>quarter</type><dot/></note>
+    </measure>
+    <measure number="3">
+      <note><unpitched><display-step>C</display-step><display-octave>5</display-octave></unpitched><duration>3</duration><type>quarter</type><dot/></note>
+      <note><rest/><duration>1</duration><type>eighth</type></note>
+      <note><unpitched><display-step>C</display-step><display-octave>5</display-octave></unpitched><duration>1</duration><type>eighth</type></note>
+      <note><unpitched><display-step>C</display-step><display-octave>5</display-octave></unpitched><duration>1</duration><type>eighth</type></note>
+    </measure>
+  </part>
+</score-partwise>
