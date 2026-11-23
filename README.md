@@ -15,6 +15,16 @@ docker stop sheet-scroller-backend
 
 베이스 이미지는 Python 3.13 및 Debian Bookworm 계열을 사용한다. Python 패치 버전과 간접 의존성은 빌드 시점에 달라질 수 있다. 직접 의존성은 `backend/requirements.txt`에서 `==`로 고정하고 변경 시 이미지를 다시 빌드해 health를 확인한다.
 
+## Vercel 배포
+
+GitHub 저장소를 연결하고 프로젝트의 Root Directory를 `frontend`로 지정한다. Vite 프리셋, `npm ci`, `npm run build`, 출력 디렉터리 `dist`는 `frontend/vercel.json`에서 관리한다.
+
+같은 브랜치에서 마지막으로 성공한 배포 이후 `frontend/`에 변경이 없으면 빌드를 건너뛴다. 루트 문서와 백엔드 변경도 이 기준을 따른다. 첫 배포나 비교할 Git SHA가 없는 경우에는 빌드한다.
+
+`VITE_API_BASE_URL`에 API의 HTTPS 주소를 지정하고 프런트엔드를 다시 배포한다. 값이 비어 있으면 화면에 주소 미설정 상태가 표시된다. 백엔드의 `CORS_ORIGINS`에는 허용할 프런트엔드 주소를 쉼표로 구분해 지정한다. 예를 들어 프로덕션 Vercel URL을 경로와 끝 슬래시 없이 입력한다.
+
+로컬에서 확인하려면 `frontend/.env.example`을 같은 디렉터리의 `.env.local`로 복사한 뒤 백엔드를 실행하고 `frontend/`에서 `npm run dev`를 실행한다.
+
 ## 프런트엔드 템플릿
 
 This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
