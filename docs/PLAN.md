@@ -76,6 +76,9 @@ POST	/api/scores/analyze	multipart MusicXML 업로드 → 음악 구조 분석 �
 - 프론트 npm run build, 백엔드 GET /api/health가 동작하는지 확인한다. 기존 프로젝트 파일은 임의 재생성하지 않는다.
 - 완료 기준: 프론트 빌드 성공, FastAPI 로컬 health 200, .venv/·`node_modules/` 추적 제외. 이미 완료한 항목은 재작업하지 않는다.
   ## Phase 1 — Docker, Vercel + AWS EC2 초기 배포 및 CI/CD
+
+작업 순서는 **1-1 Docker → 1-2 Vercel → 1-3 AWS EC2 → 1-4 CI/CD**로 진행한다. Vercel에서 배포된 HTTPS API에 연결하는 검증은 1-3의 API 주소가 준비되면 수행한다.
+
 - 백엔드 Dockerfile, .dockerignore, 의존성/런타임 버전 고정 방침 작성. 가능한 경우 비root 사용자 실행. Docker 컨테이너에서 FastAPI /api/health 검증.
 - EC2에 필요한 최소 리소스(인스턴스, EBS, 보안 그룹, 공인 IP/접속 방식)를 설계하고 비용·접근 권한을 확인한다. AWS Budgets 알림 설정 후 사용자 승인 하에 생성한다.
 - deploy/에 EC2용 Docker Compose 및 HTTPS 리버스 프록시(Caddy 등) 설정을 작성한다. FastAPI 컨테이너 포트는 외부에 직접 공개하지 않고 프록시로 연결한다. 도메인과 TLS 인증서 발급 전제조건을 검증한다.
