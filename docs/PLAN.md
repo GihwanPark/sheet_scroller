@@ -78,9 +78,9 @@ POST	/api/scores/analyze	multipart MusicXML 업로드 → 음악 구조 분석 �
 
   ## Phase 1 — Docker, Vercel + AWS EC2 초기 배포 및 CI/CD
 
-작업 순서는 **1-1 Docker → 1-2 Vercel → 1-3 AWS EC2 → 1-4 CI/CD**로 진행한다. Vercel에서 배포된 HTTPS API에 연결하는 검증은 1-3의 API 주소가 준비되면 수행한다.
+작업 순서는 **1-1 Docker → 1-2 Vercel → 1-3a Actions 이미지 빌드·게시 → 1-3b AWS EC2 → 1-4 EC2 배포 자동화**로 진행한다. Vercel에서 배포된 HTTPS API에 연결하는 검증은 1-3b의 API 주소가 준비되면 수행한다.
 
-1-3의 EC2는 서울 리전의 `t3.micro` 한 대로 구성한다. 비용은 온디맨드 기준으로 산정하고, 루트 디스크는 배포에 필요한 최소 용량으로 잡는다.
+1-3b의 EC2는 서울 리전의 온디맨드 `t3.micro` 한 대, 암호화 `gp3` 8GB 루트 디스크, 고정 공인 IPv4 1개로 구성한다. 기존 수동 게시 이미지가 있으며, EC2 첫 배포에는 1-3a의 Actions에서 검증하고 게시한 커밋 SHA 태그를 사용한다.
 
 - 백엔드 Dockerfile, .dockerignore, 의존성/런타임 버전 고정 방침 작성. 가능한 경우 비root 사용자 실행. Docker 컨테이너에서 FastAPI /api/health 검증.
 - EC2에 필요한 최소 리소스(인스턴스, EBS, 보안 그룹, 공인 IP/접속 방식)를 설계하고 비용·접근 권한을 확인한다. 사용자가 선택한 구성으로 리소스를 생성한다.
