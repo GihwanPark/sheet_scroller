@@ -25,6 +25,21 @@ GitHub 저장소를 연결하고 프로젝트의 Root Directory를 `frontend`로
 
 로컬에서 확인하려면 `frontend/.env.example`을 같은 디렉터리의 `.env.local`로 복사한 뒤 백엔드를 실행하고 `frontend/`에서 `npm run dev`를 실행한다.
 
+## EC2 백엔드 배포
+
+서울 리전의 단일 EC2에서 Docker Compose로 백엔드와 Caddy를 실행한다. 운영 접속에는 AWS Systems Manager를 사용하며 보안 그룹 인바운드는 TCP 80과 443만 연다. EC2에는 IMDSv2를 요구하고 루트 디스크는 암호화한다.
+
+EC2의 배포 디렉터리에 `deploy/compose.yaml`과 `deploy/Caddyfile`을 두고, `deploy/.env.example`을 참고해 같은 디렉터리에 `.env`를 작성한다. `BACKEND_IMAGE`에 GHCR의 커밋 SHA 태그, `API_HOST`에 고정 공인 IPv4 또는 해당 IP를 가리키는 DNS 이름, `CORS_ORIGINS`에 Vercel의 프로덕션 출처를 지정한다. 비공개 이미지는 EC2에 GHCR 읽기 권한이 필요하다.
+
+```bash
+docker compose config --quiet
+docker compose pull
+docker compose up -d --wait
+docker compose ps
+```
+
+Caddy는 Let's Encrypt의 `shortlived` 인증서를 발급하고 갱신한다. 인증서 상태를 보존하도록 `caddy_data` 볼륨을 유지한다. 외부에서 `https://<API_HOST>/api/health`가 신뢰 가능한 TLS로 HTTP 200을 반환하는지 확인한 뒤, Vercel의 `VITE_API_BASE_URL`에 `https://<API_HOST>`를 지정하고 다시 배포한다.
+
 ## 프런트엔드 템플릿
 
 This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.

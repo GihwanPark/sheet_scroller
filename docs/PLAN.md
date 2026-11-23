@@ -54,7 +54,7 @@ HTTPS	초기 배포에서 확보	Vercel HTTPS에서 HTTP API 직접 호출 불�
 보안	파일 크기 제한, XML 안전 파싱, CORS 허용 출처 제한	사용자 제공 파일 처리 API이므로 필수
 4. 사용자 준비 및 비밀값
    - Phase 1 전: Docker Desktop/Engine 실행 가능, GitHub 저장소 push 가능, Vercel 계정 및 AWS 계정·구독/결제 상태 확인.
-   - AWS는 사용자의 기존 계정을 전제로 무료 티어를 가정하지 않는다. EC2·EBS·공인 IPv4·데이터 전송·도메인 비용을 배포 전 확인하고 AWS Budgets 알림을 설정한다. 예산 알림은 자동 비용 차단 기능이 아니다.
+   - 배포 전에 EC2·EBS·공인 IPv4·데이터 전송·도메인 등 과금 항목별 선택지와 예상 금액을 제시하고, 사용자가 구성을 선택한다. AWS 예산과 알림은 사용자가 콘솔에서 관리한다.
    - AWS 리전은 기본적으로 ap-northeast-2(서울)를 후보로 하되 인스턴스 가용성과 비용을 확인하고 확정한다. EC2는 최소 권한 IAM, SSH 접근 제한(가능하면 SSM), 필요한 포트만 개방하는 보안 그룹을 사용한다.
    - Vercel 프로젝트 Root Directory=`frontend`; EC2는 GitHub 저장소를 직접 빌드하지 않고 GHCR의 백엔드 이미지를 pull하여 Docker Compose로 실행한다.
    - backend/ Dockerfile과 deploy/compose 파일을 구분한다. Docker 이미지는 GHCR에 SHA 태그로 게시하고 배포 버전을 추적한다. 저장소·이미지 공개 여부는 사용자가 승인하며, 비공개 이미지면 EC2에 읽기 권한 인증을 구성한다.
@@ -80,13 +80,15 @@ POST	/api/scores/analyze	multipart MusicXML 업로드 → 음악 구조 분석 �
 
 작업 순서는 **1-1 Docker → 1-2 Vercel → 1-3 AWS EC2 → 1-4 CI/CD**로 진행한다. Vercel에서 배포된 HTTPS API에 연결하는 검증은 1-3의 API 주소가 준비되면 수행한다.
 
+1-3의 EC2는 서울 리전의 `t3.micro` 한 대로 구성한다. 비용은 온디맨드 기준으로 산정하고, 루트 디스크는 배포에 필요한 최소 용량으로 잡는다.
+
 - 백엔드 Dockerfile, .dockerignore, 의존성/런타임 버전 고정 방침 작성. 가능한 경우 비root 사용자 실행. Docker 컨테이너에서 FastAPI /api/health 검증.
-- EC2에 필요한 최소 리소스(인스턴스, EBS, 보안 그룹, 공인 IP/접속 방식)를 설계하고 비용·접근 권한을 확인한다. AWS Budgets 알림 설정 후 사용자 승인 하에 생성한다.
+- EC2에 필요한 최소 리소스(인스턴스, EBS, 보안 그룹, 공인 IP/접속 방식)를 설계하고 비용·접근 권한을 확인한다. 사용자가 선택한 구성으로 리소스를 생성한다.
 - deploy/에 EC2용 Docker Compose 및 HTTPS 리버스 프록시(Caddy 등) 설정을 작성한다. FastAPI 컨테이너 포트는 외부에 직접 공개하지 않고 프록시로 연결한다. 도메인과 TLS 인증서 발급 전제조건을 검증한다.
 - Vercel에 frontend/ 정적 앱을 배포한다. 프론트에서 배포된 HTTPS API health를 호출하는 최소 연결 확인 UI, 환경변수, CORS 허용 출처를 구성한다.
 - .github/workflows/에 백엔드 CI/CD를 작성한다. backend/ 및 관련 배포 파일 변경 시 테스트 → Docker 이미지 빌드 → GHCR에 커밋 SHA 태그 푸시 → EC2에서 해당 이미지 pull/재시작 → health 확인 순서로 구성한다. EC2 접근은 최소 권한 방식으로 구성하고, 실패 시 직전 정상 이미지로 되돌릴 수 있도록 태그를 기록한다.
 - Vercel은 frontend/ 변경 시만 배포되도록 설정한다. 백엔드 경로 필터와 공통 파일 변경 예외를 문서화한다. 최초 배포 및 자동 배포 검증을 구분한다.
-- 완료 기준: 로컬 Docker health 200; EC2 HTTPS /api/health 200; 배포된 Vercel 프론트에서 API health 성공; 프론트만/백엔드만 변경한 커밋에서 각각의 배포만 실행됨; CI/CD 실행 결과와 배포된 이미지 SHA 확인; 예산 알림과 보안 그룹 설정 확인. AWS 승인·도메인·TLS·외부 연결 미완료 시 미검증/미완료로 보고한다.
+- 완료 기준: 로컬 Docker health 200; EC2 HTTPS /api/health 200; 배포된 Vercel 프론트에서 API health 성공; 프론트만/백엔드만 변경한 커밋에서 각각의 배포만 실행됨; CI/CD 실행 결과와 배포된 이미지 SHA 확인; 보안 그룹 설정 확인. AWS 승인·도메인·TLS·외부 연결 미완료 시 미검증/미완료로 보고한다.
 
   ## Phase 2 — music21·OSMD 데이터 매핑 기술 검증
 - 라이선스 문제가 없는 소규모 테스트 MusicXML 준비/생성: 정상 4/4, 3/4, 6/8, pickup.

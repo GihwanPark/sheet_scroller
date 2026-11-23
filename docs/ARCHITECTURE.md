@@ -222,6 +222,7 @@ idle → loading → ready → playing ↔ paused → completed
 - 예외 원문이나 서버 경로를 사용자 메시지에 그대로 노출하지 않는다.
 - CORS는 백엔드 환경변수 `CORS_ORIGINS`에 쉼표로 나열한 출처로 제한한다. 기본값은 포트 5173의 `localhost`와 `127.0.0.1`이며 배포 시 Vercel 프로덕션 출처를 지정한다.
 - 프론트엔드는 빌드 시 `VITE_API_BASE_URL`을 읽고 설정된 API의 `GET /api/health`를 확인한다. Vercel 배포에서는 HTTPS API 주소를 사용한다.
+- EC2의 Docker Compose에서 Caddy가 TCP 80과 443을 받고 FastAPI는 Compose 내부에서 TCP 8000으로 연결한다. Caddy는 Let’s Encrypt의 단기 인증서를 관리하며 인증서 상태는 Docker 볼륨에 남긴다.
 - 기본 MVP는 **단일 브라우저 세션**의 동작을 대상으로 한다. 확장 시 부하/파일 크기 정책을 다시 검토한다.
 
 ## 11. 권장 저장소 구조 (초안)
