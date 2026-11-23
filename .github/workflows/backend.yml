@@ -17,6 +17,9 @@ jobs:
     permissions:
       contents: read
       packages: write
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v6
         with:
@@ -32,13 +35,17 @@ jobs:
           container=$(docker run --detach --publish 127.0.0.1::8000 "$image")
           trap 'docker rm --force "$container" >/dev/null' EXIT
           address=$(docker port "$container" 8000/tcp)
-          if ! curl --fail --silent --show-error --retry 10 --retry-connrefused \
-            --max-time 3 --retry-max-time 30 "http://$address/api/health" \
-            | jq -e '.status == "ok"'; then
-            docker logs "$container"
-            exit 1
-          fi
-          echo "BACKEND_IMAGE=$image" >> "$GITHUB_ENV"
+          for attempt in {1..15}; do
+            if curl --fail --silent --max-time 2 "http://$address/api/health" \
+              | jq -e '.status == "ok"' >/dev/null; then
+              echo "BACKEND_IMAGE=$image" >> "$GITHUB_ENV"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "::error::The backend did not return a healthy response"
+          docker logs "$container"
+          exit 1
 
       - name: Publish the verified image to GHCR
         env:
