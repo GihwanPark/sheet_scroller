@@ -174,6 +174,8 @@ currentQuarter = anchorQuarter + (nowMs - anchorTimeMs) / 60000 × bpm
 - OSMD가 계산한 그래픽 마디 정보에서 `index → 화면상의 좌표/영역`을 얻는 어댑터를 분리한다.
 - OSMD 라이브러리 버전에 따른 좌표 단위, SVG 레이아웃, 스태프당 마디 중복, 시스템 개행을 실제 샘플로 검증한다.
 
+Phase 3에서는 파일을 브라우저에서 읽어 UTF-8 기반의 비압축 `score-partwise` MusicXML을 표시한다. 확장자, 10 MiB 제한, XML 구조를 먼저 검사한다. 파일을 교체하면 기존 OSMD 인스턴스를 정리하고, 선택한 파일의 렌더링 상태를 새로 시작한다. 표시 영역의 너비는 `ResizeObserver`로 감시하고 너비가 바뀐 경우 전체 SVG를 다시 그린다. 재생용 좌표 측정은 마디 매핑을 연결할 때 적용한다.
+
 ### 8.2 현재 마디 표시
 
 - 내부 시간 계산 결과에서 `startQuarter ≤ currentQuarter < endQuarter`인 마디의 `index`를 구한다.

@@ -1,67 +1,49 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
+import ApiStatus from './ApiStatus'
+import PlayerControls from './PlayerControls'
+import ScoreViewer from './ScoreViewer'
 import './App.css'
 
-const apiBaseUrl = import.meta.env.VITE_API_BASE_URL?.trim()
-
-type HealthStatus = 'pending' | 'ok' | 'error'
-
-const statusMessage: Record<HealthStatus, string> = {
-  pending: 'API 연결 확인 중…',
-  ok: 'API 연결 성공',
-  error: 'API 연결에 실패했습니다.',
-}
-
 function App() {
-  const [status, setStatus] = useState<HealthStatus>('pending')
-  const [attempt, setAttempt] = useState(0)
-
-  useEffect(() => {
-    if (!apiBaseUrl) return
-
-    const controller = new AbortController()
-
-    async function checkHealth(baseUrl: string) {
-      try {
-        const url = new URL(`${baseUrl.replace(/\/+$/, '')}/api/health`)
-        const response = await fetch(url, {
-          cache: 'no-store',
-          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(5000)]),
-        })
-        if (!response.ok) throw new Error(`HTTP ${response.status}`)
-
-        const body: unknown = await response.json()
-        if (!body || typeof body !== 'object' || !('status' in body) || body.status !== 'ok') {
-          throw new Error('Unexpected health response')
-        }
-
-        if (!controller.signal.aborted) setStatus('ok')
-      } catch (error) {
-        if (!controller.signal.aborted) {
-          console.error('API health check failed', error)
-          setStatus('error')
-        }
-      }
-    }
-
-    void checkHealth(apiBaseUrl)
-    return () => controller.abort()
-  }, [attempt])
+  const [selection, setSelection] = useState<{ id: number; file: File } | null>(null)
 
   return (
-    <main className="health-panel">
-      <h1>드럼 악보 자동 스크롤</h1>
-      <p role="status">
-        {apiBaseUrl ? statusMessage[status] : 'API 연결 주소가 아직 설정되지 않았습니다.'}
-      </p>
-      {apiBaseUrl && status === 'error' && (
-        <button type="button" onClick={() => {
-          setStatus('pending')
-          setAttempt(attempt + 1)
-        }}>
-          다시 확인
-        </button>
-      )}
-    </main>
+    <>
+      <header className="top-bar">
+        <div className="top-bar-inner">
+          <span className="brand-mark" aria-hidden="true">♫</span>
+          <h1>드럼 악보 스크롤러</h1>
+          <ApiStatus />
+        </div>
+      </header>
+      <main className="workspace">
+        <header className="workspace-header">
+          <div>
+            <h2>내 악보</h2>
+            <p>MusicXML 파일을 열어 연습할 악보를 확인하세요.</p>
+          </div>
+          <label className="file-button">
+            <span aria-hidden="true">↑</span> {selection ? '다른 악보 열기' : '악보 열기'}
+            <input
+              type="file"
+              aria-label="MusicXML 악보 열기"
+              accept=".musicxml,.xml"
+              onChange={event => {
+                // ## 같은 파일을 다시 열어도 새 렌더링을 시작하는 기능
+                const file = event.currentTarget.files?.[0]
+                if (file) setSelection(previous => ({ id: (previous?.id ?? 0) + 1, file }))
+                event.currentTarget.value = ''
+              }}
+            />
+          </label>
+        </header>
+        <div className="workspace-grid">
+          {/* ## 파일 선택마다 악보 영역과 렌더링 상태를 초기화하는 기능 */}
+          <ScoreViewer key={selection?.id} file={selection?.file} />
+          <PlayerControls />
+        </div>
+      </main>
+    </>
   )
 }
 
