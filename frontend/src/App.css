@@ -43,6 +43,8 @@
 .score-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 15px 20px; border-bottom: 1px solid #ece6dd; }
 .score-header h2 { flex-shrink: 0; }
 .file-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .82rem; color: #615950; }
+.analysis-status:not(:empty) { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 10px 20px; background: #fffaf3; color: #573f2e; font-size: .85rem; }
+.analysis-status button { border: 1px solid #a63d20; border-radius: 6px; padding: 4px 8px; background: #fff; color: #893117; cursor: pointer; }
 .score-body { min-height: 420px; padding: clamp(8px, 2vw, 24px); overflow: auto; }
 .score-surface { width: 100%; }
 .score-message { min-height: 355px; display: grid; align-content: center; justify-items: center; gap: 9px; text-align: center; }

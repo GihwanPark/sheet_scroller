@@ -1,7 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { OpenSheetMusicDisplay } from 'opensheetmusicdisplay'
+import { AnalysisError, analyzeScore, mapMeasures } from './scoreAnalysis'
 
-type ScoreStatus = { kind: 'loading' | 'ready' } | { kind: 'error'; message: string }
+type ScoreStatus = { kind: 'loading' } | { kind: 'ready'; display: OpenSheetMusicDisplay } |
+  { kind: 'error'; message: string }
+type AnalysisStatus = { kind: 'loading' } |
+  { kind: 'ready'; result: Awaited<ReturnType<typeof analyzeScore>> } |
+  { kind: 'error'; message: string; retryable: boolean }
 
 class ScoreInputError extends Error {}
 
@@ -36,6 +41,52 @@ async function readMusicXml(file: File) {
 export default function ScoreViewer({ file }: { file?: File }) {
   const surfaceRef = useRef<HTMLDivElement>(null)
   const [status, setStatus] = useState<ScoreStatus>({ kind: 'loading' })
+  const [validatedFile, setValidatedFile] = useState<File>()
+  const [attempt, setAttempt] = useState(0)
+  const [analysis, setAnalysis] = useState<AnalysisStatus>({ kind: 'loading' })
+  const [timeline, setTimeline] = useState<ReturnType<typeof mapMeasures> | null>(null)
+
+  useEffect(() => {
+    if (!validatedFile) return
+    const controller = new AbortController()
+    const timeout = AbortSignal.timeout(15000)
+    const signal = AbortSignal.any([controller.signal, timeout])
+    void analyzeScore(validatedFile, signal).then(
+      result => {
+        if (!controller.signal.aborted) setAnalysis({ kind: 'ready', result })
+      },
+      (error: unknown) => {
+        if (controller.signal.aborted) return
+        if (error instanceof AnalysisError) {
+          setAnalysis({ kind: 'error', message: error.message, retryable: error.retryable })
+          return
+        }
+        console.error('악보 분석 요청 실패', error instanceof Error ? error.name : 'UnknownError')
+        setAnalysis({
+          kind: 'error',
+          message: timeout.aborted
+            ? '악보 분석 서버의 응답 시간이 초과됐습니다.'
+            : '악보 분석 서버에 연결할 수 없습니다. 네트워크와 서버 설정을 확인해 주세요.',
+          retryable: true,
+        })
+      },
+    )
+    return () => controller.abort()
+  }, [validatedFile, attempt])
+
+  useLayoutEffect(() => {
+    const surface = surfaceRef.current
+    if (!surface || status.kind !== 'ready' || analysis.kind !== 'ready') {
+      setTimeline(null)
+      return
+    }
+    try {
+      setTimeline(mapMeasures(status.display, surface, analysis.result))
+    } catch (error) {
+      console.error('OSMD 마디 매핑 실패', error instanceof Error ? error.message : 'UnknownError')
+      setTimeline(null)
+    }
+  }, [status, analysis])
 
   // ## 악보 전체를 그리고 표시 영역의 너비가 바뀌면 다시 그리는 기능
   useEffect(() => {
@@ -57,7 +108,7 @@ export default function ScoreViewer({ file }: { file?: File }) {
         kind: 'error',
         message: error instanceof ScoreInputError
           ? error.message
-          : '악보를 표시할 수 없습니다. 다른 MusicXML 파일을 선택해 주세요.',
+          : '악보를 표시할 수 없습니다.',
       })
     }
 
@@ -65,6 +116,7 @@ export default function ScoreViewer({ file }: { file?: File }) {
       try {
         const xml = await readMusicXml(file)
         if (!active) return
+        setValidatedFile(file)
         const { OpenSheetMusicDisplay } = await import('opensheetmusicdisplay')
         if (!active) return
         const display = new OpenSheetMusicDisplay(surface, {
@@ -81,7 +133,7 @@ export default function ScoreViewer({ file }: { file?: File }) {
           if (width === 0 || width === renderedWidth) return
           display.render()
           renderedWidth = width
-          setStatus({ kind: 'ready' })
+          setStatus({ kind: 'ready', display })
         }
 
         renderAtCurrentWidth()
@@ -119,6 +171,28 @@ export default function ScoreViewer({ file }: { file?: File }) {
         <h2 id="score-heading">악보 보기</h2>
         {file && <span className="file-name" title={file.name}>{file.name}</span>}
       </header>
+      {file && status.kind !== 'error' && (
+        <div className="analysis-status">
+          {analysis.kind === 'loading' && <p role="status">악보 분석 중…</p>}
+          {analysis.kind === 'ready' && status.kind === 'ready' && timeline && (
+            <p role="status">악보 분석 완료 · {timeline.length}마디</p>
+          )}
+          {analysis.kind === 'ready' && status.kind === 'ready' && !timeline && (
+            <p role="status">보기 전용 · 분석 결과와 표시된 마디의 대응을 확인할 수 없습니다.</p>
+          )}
+          {analysis.kind === 'error' && (
+            <>
+              <p role="status">{status.kind === 'ready' && '보기 전용 · '}{analysis.message}</p>
+              {analysis.retryable && (
+                <button type="button" onClick={() => {
+                  setAnalysis({ kind: 'loading' })
+                  setAttempt(previous => previous + 1)
+                }}>악보 분석 재시도</button>
+              )}
+            </>
+          )}
+        </div>
+      )}
       <div className="score-body" aria-busy={Boolean(file && status.kind === 'loading')}>
         {!file && (
           <div className="score-message">
@@ -134,6 +208,7 @@ export default function ScoreViewer({ file }: { file?: File }) {
           <div className="score-message score-error" role="alert">
             <h3>악보를 열 수 없습니다</h3>
             <p>{status.message}</p>
+            <p>다른 MusicXML 파일을 선택해 주세요.</p>
           </div>
         )}
         {file && <div className="score-surface" ref={surfaceRef} aria-label="MusicXML 악보" />}
