@@ -50,38 +50,37 @@ flowchart LR
 
 **설계 선택:** 백엔드는 재생 중 계속 호출하지 않는다. 파일 1회 분석 이후의 BPM/스크롤/반복은 전부 브라우저에서 실행한다.
 
-## 4. 서버 API 초안
+## 4. 서버 API
 
 ### `POST /api/scores/analyze`
 
 - 입력: `multipart/form-data`의 `file` 1개(MusicXML)
 - 출력: OSMD 결과에 연결 가능한 **순서 기반 마디 타임라인**
 - 우선 지원: 확장자 `.musicxml`, `.xml`의 비압축 MusicXML
-- 업로드 크기 제한: 초기 설정값 **10 MiB**, 변경 가능하게 구성
+- 업로드 크기 제한: 파일 **10 MiB**, multipart 요청 전체 **10 MiB + 16 KiB**
 - 인증/DB/영구 저장: 없음
 
 ```json
 {
-  "measureCount": 3,
+  "measureCount": 1,
   "referencePart": "P1",
   "measures": [
-    { "index": 0, "label": "1", "startQuarter": 0, "durationQuarters": 4 },
-    { "index": 1, "label": "2", "startQuarter": 4, "durationQuarters": 4 },
-    { "index": 2, "label": "3", "startQuarter": 8, "durationQuarters": 3 }
+    { "index": 0, "label": "0", "startQuarter": 0, "durationQuarters": 1, "rhythm": [[0, 1, false]] }
   ],
   "warnings": []
 }
 ```
 
 - `index`: **0부터 시작하는 연속 인덱스**, 내부 계산 및 OSMD 매핑 기준
-- `label`: 악보에 인쇄된 마디 번호 등 **참고용 문자열**; 중복·누락·못갖춘마디 가능
+- `label`: 원본 MusicXML 마디 번호 문자열 또는 `null`
 - UI 반복 구간: 사용자가 보는 **1부터 시작하는 순서 번호**로 선택한 뒤 내부 `index`로 변환한다. 악보에 인쇄된 마디 번호를 인덱스로 간주하지 않는다.
 - `startQuarter`: 해당 마디 시작까지 누적된 **4분음표 길이**
 - `durationQuarters`: 해당 마디가 차지하는 **4분음표 길이**, 양수여야 함
-- `referencePart`: 마디 타임라인을 정하는 기준 파트 식별자(가능한 경우)
+- `referencePart`: 원본 MusicXML 파트 ID 문자열
+- `rhythm`: 기보 순서의 `[마디 내 시작 쿼터, 길이 쿼터, 쉼표 여부]` 배열
 - `warnings`: 파싱은 성공했지만 확인해야 할 데이터/해석 경고
 
-Phase 2에서 검증한 순서 대조 방법, `rhythm` 필드 제안 및 보기 전용 판정 기준은 [Phase 2 검증 결과](PHASE_2_MAPPING.md)에 기록한다. 위 기본 응답 예시는 시간표 필드를 보여 준다.
+순서 대조 방법과 보기 전용 판정 기준은 [Phase 2 검증 결과](PHASE_2_MAPPING.md)에 기록한다.
 
 ### 오류 형식 예시
 
@@ -92,7 +91,7 @@ Phase 2에서 검증한 순서 대조 방법, `rhythm` 필드 제안 및 보기 
 }
 ```
 
-오류 분류: `INVALID_FILE`, `FILE_TOO_LARGE`, `UNSUPPORTED_SCORE`, `ANALYSIS_FAILED` 등을 사용한다. HTTP 4xx는 잘못된 입력, 5xx는 서버 처리 장애로 구분한다. 실제 응답 포맷은 구현 시 Pydantic 스키마와 TypeScript 타입을 일치시킨다.
+업로드 형식, 빈 파일, 잘못된 XML은 `400 INVALID_FILE`, 크기 초과는 `413 FILE_TOO_LARGE`, 지원 범위 밖 구조는 `422 UNSUPPORTED_SCORE`, 예상하지 못한 서버 오류는 `500 ANALYSIS_FAILED`로 응답한다.
 
 ## 5. 마디 시간 정보 추출 정책
 
@@ -108,6 +107,8 @@ music21의 `quarterLength`를 공통 단위로 사용한다. 일반적인 **4분
 예: 120 BPM일 때 정상 4/4 한 마디는 2초, 6/8 한 마디는 1.5초다. **6/8에서 점4분음표를 한 박으로 세는 관습과는 다른 해석**이므로 UI에 BPM 기준을 설명한다. 박자표에 따라 BPM 단위를 자동으로 전환하는 것은 후속 범위다.
 
 ### 5.2 파싱 기준
+
+Phase 4는 단일 파트·스태프·성부의 `score-partwise`를 분석한다. music21에서 얻은 양수 마디 길이와 원본의 음표·쉼표 길이 및 순서를 대조하며, 첫 못갖춘마디를 포함해 실제 길이를 누적한다. 길이·위치 대조의 절대 허용 오차는 0.00000001 쿼터다. 빈 마디, 다중 파트·스태프·성부, 화음, 꾸밈음, 잇단음표, 마디 내 위치 이동 또는 음표 도중 divisions가 바뀌는 악보는 422로 응답한다. 아래 다중 파트 선정과 빈 마디 규칙은 후속 검토 항목이다.
 
 - MusicXML 파일을 music21로 읽어 `Score` → `Part` → `Measure` 순으로 분석한다.
 - 우선 타임라인 기준이 되는 **주요 타악기 파트**를 선택한다. 타악기 파트 식별이 어렵다면 첫 유효 파트를 사용하고 이를 응답/경고에 드러낸다.
@@ -225,6 +226,7 @@ idle → loading → ready → playing ↔ paused → completed
 - 외부 엔터티, 악성 XML, 압축 폭탄 등을 고려한다. MusicXML/XML 파서의 안전 설정과 의존성 버전을 확인한다.
 - 서버에 파일이 필요하더라도 임시 파일만 사용하고 요청 처리 후 정리한다. 분석 원본/개인정보를 영구 보관하지 않는다.
 - 예외 원문이나 서버 경로를 사용자 메시지에 그대로 노출하지 않는다.
+- 분석 API는 multipart 스트림을 읽으며 크기를 제한하고, 분석 전에 업로드 임시 자원을 닫는다. XML 내부 DTD와 엔터티 선언을 거부하고 외부 DTD는 읽지 않는다. XML 중첩 깊이는 64로 제한한다. 검증한 XML 요소 트리를 music21에 전달한다.
 - CORS는 백엔드 환경변수 `CORS_ORIGINS`에 쉼표로 나열한 출처로 제한한다. 기본값은 포트 5173의 `localhost`와 `127.0.0.1`이며 배포 시 Vercel 프로덕션 출처를 지정한다.
 - 프론트엔드는 빌드 시 `VITE_API_BASE_URL`을 읽고 설정된 API의 `GET /api/health`를 확인한다. Vercel 배포에서는 HTTPS API 주소를 사용한다.
 - EC2의 Docker Compose에서 Caddy가 TCP 80과 443을 받고 FastAPI는 Compose 내부에서 TCP 8000으로 연결한다. Caddy는 Let’s Encrypt의 단기 인증서를 관리하며 인증서 상태는 Docker 볼륨에 남긴다.

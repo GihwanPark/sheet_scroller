@@ -9,7 +9,7 @@ COPY requirements.txt .
 RUN python -m pip install --no-cache-dir -r requirements.txt
 
 RUN useradd --create-home --uid 10001 app
-COPY main.py .
+COPY main.py score_analysis.py ./
 USER app
 
 EXPOSE 8000

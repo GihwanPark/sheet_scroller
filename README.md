@@ -15,6 +15,17 @@ docker stop sheet-scroller-backend
 
 베이스 이미지는 Python 3.13 및 Debian Bookworm 계열을 사용한다. Python 패치 버전과 간접 의존성은 빌드 시점에 달라질 수 있다. 직접 의존성은 `backend/requirements.txt`에서 `==`로 고정하고 변경 시 이미지를 다시 빌드해 health를 확인한다.
 
+## 악보 분석 API 검증
+
+백엔드를 실행한 뒤 저장소 루트에서 호출한다. Docker 또는 EC2에서 검증할 때는 같은 경로에 해당 서버의 주소를 사용한다.
+
+```powershell
+curl.exe --fail-with-body -F "file=@frontend/tests/fixtures/four-four.musicxml" http://127.0.0.1:8000/api/scores/analyze
+backend/.venv/Scripts/python.exe -m unittest discover -s backend/tests -v
+```
+
+HTTP 테스트는 실행 중인 서버에 요청한다. 기본 주소 외의 서버를 테스트할 때는 먼저 PowerShell에서 `$env:SCORE_TEST_URL`에 해당 주소를 지정한다.
+
 ## Vercel 배포
 
 GitHub 저장소를 연결하고 프로젝트의 Root Directory를 `frontend`로 지정한다. Vite 프리셋, `npm ci`, `npm run build`, 출력 디렉터리 `dist`는 `frontend/vercel.json`에서 관리한다.
