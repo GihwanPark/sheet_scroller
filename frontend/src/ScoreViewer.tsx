@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { OpenSheetMusicDisplay } from 'opensheetmusicdisplay'
+import PlayerControls from './PlayerControls'
+import { getPlaybackPosition, type PlaybackRun } from './playback'
 import { AnalysisError, analyzeScore, mapMeasures } from './scoreAnalysis'
 
 type ScoreStatus = { kind: 'loading' } | { kind: 'ready'; display: OpenSheetMusicDisplay } |
@@ -38,13 +40,53 @@ async function readMusicXml(file: File) {
   return document
 }
 
-export default function ScoreViewer({ file }: { file?: File }) {
+type ScoreViewerProps = { file?: File; tempo: string; onTempoChange: (value: string) => void }
+
+export default function ScoreViewer({ file, tempo, onTempoChange }: ScoreViewerProps) {
+  const scrollRef = useRef<HTMLDivElement>(null)
   const surfaceRef = useRef<HTMLDivElement>(null)
   const [status, setStatus] = useState<ScoreStatus>({ kind: 'loading' })
   const [validatedFile, setValidatedFile] = useState<File>()
   const [attempt, setAttempt] = useState(0)
   const [analysis, setAnalysis] = useState<AnalysisStatus>({ kind: 'loading' })
   const [timeline, setTimeline] = useState<ReturnType<typeof mapMeasures> | null>(null)
+  const [run, setRun] = useState<PlaybackRun | null>(null)
+  const [position, setPosition] = useState({ index: 0, completed: false })
+  const bpm = Number(tempo)
+  const canStart = status.kind === 'ready' && Boolean(timeline?.length) && Number.isSafeInteger(bpm) && bpm > 0
+  const playing = Boolean(run && timeline && !position.completed)
+  const current = run ? timeline?.[position.index] : undefined
+
+  // ## 재생 시계를 기준으로 표시와 스크롤을 갱신하는 기능
+  useLayoutEffect(() => {
+    const scroll = scrollRef.current
+    const sheet = surfaceRef.current?.parentElement
+    if (!run || !timeline?.length || !scroll || !sheet) return
+
+    let frame = 0
+    let previousIndex = -1
+    const update = () => {
+      const next = getPlaybackPosition(timeline, run, performance.now())
+      const viewportHeight = scroll.clientHeight
+      const target = sheet.offsetTop + next.scrollTop - viewportHeight / 3
+      const limit = scroll.scrollHeight - viewportHeight
+      scroll.scrollTop = Math.max(0, Math.min(limit, target))
+      if (next.index !== previousIndex || next.completed) {
+        previousIndex = next.index
+        setPosition({ index: next.index, completed: next.completed })
+      }
+      if (!next.completed) frame = requestAnimationFrame(update)
+    }
+
+    update()
+    return () => cancelAnimationFrame(frame)
+  }, [run, timeline])
+
+  function startPlayback() {
+    if (!canStart || playing) return
+    setPosition({ index: 0, completed: false })
+    setRun({ startMs: performance.now(), bpm })
+  }
 
   useEffect(() => {
     if (!validatedFile) return
@@ -166,53 +208,63 @@ export default function ScoreViewer({ file }: { file?: File }) {
   }, [file])
 
   return (
-    <section className="score panel" aria-labelledby="score-heading">
-      <header className="score-header">
-        <h2 id="score-heading">악보 보기</h2>
-        {file && <span className="file-name" title={file.name}>{file.name}</span>}
-      </header>
-      {file && status.kind !== 'error' && (
-        <div className="analysis-status">
-          {analysis.kind === 'loading' && <p role="status">악보 분석 중…</p>}
-          {analysis.kind === 'ready' && status.kind === 'ready' && timeline && (
-            <p role="status">악보 분석 완료 · {timeline.length}마디</p>
+    <>
+      <section className="score panel" aria-labelledby="score-heading">
+        <header className="score-header">
+          <h2 id="score-heading">악보 보기</h2>
+          {file && <span className="file-name" title={file.name}>{file.name}</span>}
+        </header>
+        {file && status.kind !== 'error' && (
+          <div className="analysis-status">
+            {analysis.kind === 'loading' && <p role="status">악보 분석 중…</p>}
+            {analysis.kind === 'ready' && status.kind === 'ready' && timeline && (
+              <p role="status">악보 분석 완료 · {timeline.length}마디</p>
+            )}
+            {analysis.kind === 'ready' && status.kind === 'ready' && !timeline && (
+              <p role="status">보기 전용 · 분석 결과와 표시된 마디의 대응을 확인할 수 없습니다.</p>
+            )}
+            {analysis.kind === 'error' && (
+              <>
+                <p role="status">{status.kind === 'ready' && '보기 전용 · '}{analysis.message}</p>
+                {analysis.retryable && (
+                  <button type="button" onClick={() => {
+                    setAnalysis({ kind: 'loading' })
+                    setAttempt(previous => previous + 1)
+                  }}>악보 분석 재시도</button>
+                )}
+              </>
+            )}
+          </div>
+        )}
+        <div className="score-body" ref={scrollRef} aria-busy={Boolean(file && status.kind === 'loading')}>
+          {!file && (
+            <div className="score-message">
+              <span className="score-icon" aria-hidden="true">♫</span>
+              <h3>첫 악보를 열어보세요</h3>
+              <p>지원 형식 .musicxml, .xml · 최대 10 MiB</p>
+            </div>
           )}
-          {analysis.kind === 'ready' && status.kind === 'ready' && !timeline && (
-            <p role="status">보기 전용 · 분석 결과와 표시된 마디의 대응을 확인할 수 없습니다.</p>
+          {file && status.kind === 'loading' && (
+            <div className="score-message" role="status">악보를 불러오는 중…</div>
           )}
-          {analysis.kind === 'error' && (
-            <>
-              <p role="status">{status.kind === 'ready' && '보기 전용 · '}{analysis.message}</p>
-              {analysis.retryable && (
-                <button type="button" onClick={() => {
-                  setAnalysis({ kind: 'loading' })
-                  setAttempt(previous => previous + 1)
-                }}>악보 분석 재시도</button>
-              )}
-            </>
+          {file && status.kind === 'error' && (
+            <div className="score-message score-error" role="alert">
+              <h3>악보를 열 수 없습니다</h3>
+              <p>{status.message}</p>
+              <p>다른 MusicXML 파일을 선택해 주세요.</p>
+            </div>
+          )}
+          {file && (
+            <div className="score-sheet">
+              <div className="score-surface" ref={surfaceRef} aria-label="MusicXML 악보" />
+              {/* ## OSMD 악보 위에 예상 현재 마디를 강조하는 영역 */}
+              {current && <div className="measure-highlight" aria-hidden="true" style={current.bounds} />}
+            </div>
           )}
         </div>
-      )}
-      <div className="score-body" aria-busy={Boolean(file && status.kind === 'loading')}>
-        {!file && (
-          <div className="score-message">
-            <span className="score-icon" aria-hidden="true">♫</span>
-            <h3>첫 악보를 열어보세요</h3>
-            <p>지원 형식 .musicxml, .xml · 최대 10 MiB</p>
-          </div>
-        )}
-        {file && status.kind === 'loading' && (
-          <div className="score-message" role="status">악보를 불러오는 중…</div>
-        )}
-        {file && status.kind === 'error' && (
-          <div className="score-message score-error" role="alert">
-            <h3>악보를 열 수 없습니다</h3>
-            <p>{status.message}</p>
-            <p>다른 MusicXML 파일을 선택해 주세요.</p>
-          </div>
-        )}
-        {file && <div className="score-surface" ref={surfaceRef} aria-label="MusicXML 악보" />}
-      </div>
-    </section>
+      </section>
+      <PlayerControls tempo={tempo} onTempoChange={onTempoChange} measureNumber={current && current.index + 1}
+        playing={playing} completed={Boolean(current && position.completed)} canStart={canStart} onStart={startPlayback} />
+    </>
   )
 }

@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import ApiStatus from './ApiStatus'
-import PlayerControls from './PlayerControls'
 import ScoreViewer from './ScoreViewer'
 import './App.css'
 
 function App() {
   const [selection, setSelection] = useState<{ id: number; file: File } | null>(null)
+  const [tempo, setTempo] = useState('120')
 
   return (
     <>
@@ -39,8 +39,7 @@ function App() {
         </header>
         <div className="workspace-grid">
           {/* ## 파일 선택마다 악보 영역과 렌더링 상태를 초기화하는 기능 */}
-          <ScoreViewer key={selection?.id} file={selection?.file} />
-          <PlayerControls />
+          <ScoreViewer key={selection?.id} file={selection?.file} tempo={tempo} onTempoChange={setTempo} />
         </div>
       </main>
     </>

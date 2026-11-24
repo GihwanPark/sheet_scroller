@@ -45,8 +45,10 @@
 .file-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .82rem; color: #615950; }
 .analysis-status:not(:empty) { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 10px 20px; background: #fffaf3; color: #573f2e; font-size: .85rem; }
 .analysis-status button { border: 1px solid #a63d20; border-radius: 6px; padding: 4px 8px; background: #fff; color: #893117; cursor: pointer; }
-.score-body { min-height: 420px; padding: clamp(8px, 2vw, 24px); overflow: auto; }
+.score-body { position: relative; min-height: 420px; max-height: max(420px, 70vh); padding: clamp(8px, 2vw, 24px); overflow: auto; }
+.score-sheet { position: relative; }
 .score-surface { width: 100%; }
+.measure-highlight { position: absolute; pointer-events: none; background: #ffac8740; outline: 1px solid #a63d2080; border-radius: 4px; }
 .score-message { min-height: 355px; display: grid; align-content: center; justify-items: center; gap: 9px; text-align: center; }
 .score-message h3 { font-size: 1.15rem; }
 .score-message p { color: #615950; font-size: .86rem; }
@@ -71,6 +73,7 @@
 .transport { margin-top: 18px; }
 .transport button { border: 1px solid #ded5c9; border-radius: 8px; padding: 8px 4px; background: #f4f0ea; color: #665e55; font-weight: 650; font-size: .82rem; }
 .transport button:first-child { grid-column: 1 / -1; min-height: 44px; background: #eae0d4; }
+.transport button:enabled { background: #a63d20; color: #fff; cursor: pointer; }
 .transport-hint { margin-top: 10px; }
 
 @media (max-width: 820px) {

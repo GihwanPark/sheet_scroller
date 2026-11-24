@@ -101,6 +101,7 @@ export function mapMeasures(display: OpenSheetMusicDisplay, surface: HTMLElement
   const groups = new Set<SVGGElement>()
   const signatures = new Set<string>()
   const origin = surface.getBoundingClientRect()
+  const systemTops = new Map<(typeof graphics)[number][number]['ParentMusicSystem'], number>()
   let expectedStart = 0
   return analysis.measures.map(measure => {
     const { index, startQuarter, durationQuarters, rhythm } = measure
@@ -142,6 +143,15 @@ export function mapMeasures(display: OpenSheetMusicDisplay, surface: HTMLElement
     if (!Number.isFinite(bounds.top - origin.top) || !Number.isFinite(bounds.height) || bounds.height <= 0) {
       throw new Error(`마디 스크롤 위치 확인 불가 (${index})`)
     }
-    return { ...measure, top: bounds.top - origin.top }
+    // ## 같은 보표 줄의 마디들이 같은 스크롤 위치를 사용하도록 묶는 기능
+    const system = row[0].ParentMusicSystem
+    const top = bounds.top - origin.top
+    const systemTop = systemTops.get(system) ?? top
+    systemTops.set(system, systemTop)
+    return {
+      ...measure,
+      systemTop,
+      bounds: { top, left: bounds.left - origin.left, width: bounds.width, height: bounds.height },
+    }
   })
 }
