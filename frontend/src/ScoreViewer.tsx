@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { OpenSheetMusicDisplay } from 'opensheetmusicdisplay'
 import PlayerControls from './PlayerControls'
-import { getPlaybackPosition, type PlaybackRun } from './playback'
+import { getPlaybackPosition, getPlaybackQuarter, updatePlayback, type PlaybackState } from './playback'
 import { AnalysisError, analyzeScore, mapMeasures } from './scoreAnalysis'
 
 type ScoreStatus = { kind: 'loading' } | { kind: 'ready'; display: OpenSheetMusicDisplay } |
@@ -50,42 +50,62 @@ export default function ScoreViewer({ file, tempo, onTempoChange }: ScoreViewerP
   const [attempt, setAttempt] = useState(0)
   const [analysis, setAnalysis] = useState<AnalysisStatus>({ kind: 'loading' })
   const [timeline, setTimeline] = useState<ReturnType<typeof mapMeasures> | null>(null)
-  const [run, setRun] = useState<PlaybackRun | null>(null)
-  const [position, setPosition] = useState({ index: 0, completed: false })
+  const [playback, setPlayback] = useState<PlaybackState>({ kind: 'ready', quarter: 0 })
+  const [measureIndex, setMeasureIndex] = useState(0)
+  const lastMeasure = timeline?.at(-1)
+  const endQuarter = lastMeasure && lastMeasure.startQuarter + lastMeasure.durationQuarters
   const bpm = Number(tempo)
-  const canStart = status.kind === 'ready' && Boolean(timeline?.length) && Number.isSafeInteger(bpm) && bpm > 0
-  const playing = Boolean(run && timeline && !position.completed)
-  const current = run ? timeline?.[position.index] : undefined
+  const validTempo = Number.isSafeInteger(bpm) && bpm > 0
+  const canControl = status.kind === 'ready' && endQuarter !== undefined
+  const current = timeline?.[measureIndex]
 
   // ## 재생 시계를 기준으로 표시와 스크롤을 갱신하는 기능
   useLayoutEffect(() => {
     const scroll = scrollRef.current
     const sheet = surfaceRef.current?.parentElement
-    if (!run || !timeline?.length || !scroll || !sheet) return
+    if (endQuarter === undefined || !timeline || !scroll || !sheet) return
 
     let frame = 0
     let previousIndex = -1
     const update = () => {
-      const next = getPlaybackPosition(timeline, run, performance.now())
+      const nowMs = performance.now()
+      const next = getPlaybackPosition(timeline, getPlaybackQuarter(playback, nowMs))
       const viewportHeight = scroll.clientHeight
       const target = sheet.offsetTop + next.scrollTop - viewportHeight / 3
       const limit = scroll.scrollHeight - viewportHeight
       scroll.scrollTop = Math.max(0, Math.min(limit, target))
-      if (next.index !== previousIndex || next.completed) {
+      if (next.index !== previousIndex) {
         previousIndex = next.index
-        setPosition({ index: next.index, completed: next.completed })
+        setMeasureIndex(next.index)
       }
-      if (!next.completed) frame = requestAnimationFrame(update)
+      if (playback.kind !== 'playing') return
+      if (next.completed) {
+        // 이전 프레임이 사용자 조작으로 바뀐 재생 상태를 덮지 않도록 확인한다.
+        setPlayback(previous => previous === playback
+          ? updatePlayback(previous, { type: 'frame' }, nowMs, endQuarter)
+          : previous)
+      } else {
+        frame = requestAnimationFrame(update)
+      }
     }
 
     update()
     return () => cancelAnimationFrame(frame)
-  }, [run, timeline])
+  }, [playback, timeline, endQuarter])
 
-  function startPlayback() {
-    if (!canStart || playing) return
-    setPosition({ index: 0, completed: false })
-    setRun({ startMs: performance.now(), bpm })
+  function controlPlayback(action: Parameters<typeof updatePlayback>[1]) {
+    if (!canControl || endQuarter === undefined) return
+    const nowMs = performance.now()
+    setPlayback(previous => updatePlayback(previous, action, nowMs, endQuarter))
+  }
+
+  function changeTempo(value: string) {
+    onTempoChange(value)
+    const nextBpm = Number(value)
+    // 입력 중 빈 값이나 잘못된 값이 들어오면 마지막 유효 BPM으로 재생한다.
+    if (Number.isSafeInteger(nextBpm) && nextBpm > 0) {
+      controlPlayback({ type: 'tempo', bpm: nextBpm })
+    }
   }
 
   useEffect(() => {
@@ -263,8 +283,11 @@ export default function ScoreViewer({ file, tempo, onTempoChange }: ScoreViewerP
           )}
         </div>
       </section>
-      <PlayerControls tempo={tempo} onTempoChange={onTempoChange} measureNumber={current && current.index + 1}
-        playing={playing} completed={Boolean(current && position.completed)} canStart={canStart} onStart={startPlayback} />
+      <PlayerControls tempo={tempo} onTempoChange={changeTempo} measureNumber={current && current.index + 1}
+        state={playback.kind} canControl={canControl} validTempo={validTempo}
+        onStart={() => { if (validTempo) controlPlayback({ type: 'start', bpm }) }}
+        onPause={() => controlPlayback({ type: 'pause' })}
+        onReset={() => controlPlayback({ type: 'reset' })} />
     </>
   )
 }
