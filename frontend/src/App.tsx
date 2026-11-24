@@ -39,6 +39,7 @@ function App() {
         </header>
         <div className="workspace-grid">
           {/* ## 파일 선택마다 악보 영역과 렌더링 상태를 초기화하는 기능 */}
+          {/* 파일이 바뀌면 이전 악보의 재생 위치와 반복 설정을 초기화하기 위함 */}
           <ScoreViewer key={selection?.id} file={selection?.file} tempo={tempo} onTempoChange={setTempo} />
         </div>
       </main>

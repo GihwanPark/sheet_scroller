@@ -7,6 +7,14 @@ type PlayerControlsProps = {
   state: PlaybackState['kind']
   canControl: boolean
   validTempo: boolean
+  measureCount: number
+  repeatStart: string
+  repeatEnd: string
+  repeatEnabled: boolean
+  validRepeat: boolean
+  onRepeatStartChange: (value: string) => void
+  onRepeatEndChange: (value: string) => void
+  onRepeatToggle: (enabled: boolean) => void
   onStart: () => void
   onPause: () => void
   onReset: () => void
@@ -14,6 +22,8 @@ type PlayerControlsProps = {
 
 export default function PlayerControls({
   tempo, onTempoChange, measureNumber, state, canControl, validTempo, onStart, onPause, onReset,
+  measureCount, repeatStart, repeatEnd, repeatEnabled, validRepeat,
+  onRepeatStartChange, onRepeatEndChange, onRepeatToggle,
 }: PlayerControlsProps) {
   const playing = state === 'playing'
   const completed = state === 'completed'
@@ -36,21 +46,38 @@ export default function PlayerControls({
           ? '유효한 양의 정수 BPM을 입력해 주세요. 재생에는 마지막 유효 BPM을 사용합니다.'
           : '유효한 양의 정수 BPM을 입력해 주세요.'}
       </p>
-      {/* ## 반복 마디 범위와 재생 버튼을 준비하는 영역 */}
-      <fieldset className="repeat-fields" disabled>
+      {/* 기보 순번으로 반복할 시작·끝 마디를 선택하는 기능 */}
+      <fieldset className="repeat-fields" disabled={!canControl} aria-describedby="repeat-hint">
         <legend>구간 반복</legend>
-        <label className="repeat-toggle"><input type="checkbox" /> 반복 사용</label>
+        <label className="repeat-toggle">
+          <input type="checkbox" checked={repeatEnabled} disabled={!repeatEnabled && !validRepeat}
+            onChange={event => onRepeatToggle(event.currentTarget.checked)} /> 반복 사용
+        </label>
         <div className="range-fields">
-          <label className="field">시작 마디<input type="number" min={1} placeholder="—" /></label>
-          <label className="field">끝 마디<input type="number" min={1} placeholder="—" /></label>
+          <label className="field">시작 마디
+            <input type="number" min={1} max={measureCount || undefined} step={1}
+              value={canControl ? repeatStart : ''} aria-invalid={canControl && !validRepeat}
+              onChange={event => onRepeatStartChange(event.currentTarget.value)} />
+          </label>
+          <label className="field">끝 마디
+            <input type="number" min={1} max={measureCount || undefined} step={1}
+              value={canControl ? repeatEnd : ''} aria-invalid={canControl && !validRepeat}
+              onChange={event => onRepeatEndChange(event.currentTarget.value)} />
+          </label>
         </div>
+        <p className="hint" id="repeat-hint" aria-live="polite">
+          {!canControl ? '악보 분석이 완료되면 사용할 수 있습니다.' : validRepeat
+            ? '악보에 표시된 순서 기준이며 양 끝 마디를 포함합니다.'
+            : `1~${measureCount} 사이의 정수를 시작 ≤ 끝 순서로 입력해 주세요.${repeatEnabled ? ' 마지막 유효 구간을 유지합니다.' : ''}`}
+        </p>
       </fieldset>
       <div className="transport" aria-label="재생 제어">
         <button type="button" disabled={!canControl || !validTempo || playing} onClick={onStart}>
           {state === 'paused' ? '재개' : completed ? '다시 시작' : '시작'}
         </button>
         <button type="button" disabled={!canControl || !playing} onClick={onPause}>일시정지</button>
-        <button type="button" disabled={!canControl || state === 'ready'} onClick={onReset}>초기화</button>
+        <button type="button" disabled={!canControl || (state === 'ready' && measureNumber === 1)}
+          onClick={onReset}>초기화</button>
       </div>
       {completed && <p className="hint transport-hint" role="status">악보 끝에 도달했습니다.</p>}
     </aside>

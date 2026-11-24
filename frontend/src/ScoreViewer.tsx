@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { OpenSheetMusicDisplay } from 'opensheetmusicdisplay'
 import PlayerControls from './PlayerControls'
-import { getPlaybackPosition, getPlaybackQuarter, updatePlayback, type PlaybackState } from './playback'
+import { getPlaybackPosition, getPlaybackQuarter, getRepeatRange, updatePlayback, type PlaybackState } from './playback'
 import { AnalysisError, analyzeScore, mapMeasures } from './scoreAnalysis'
 
 type ScoreStatus = { kind: 'loading' } | { kind: 'ready'; display: OpenSheetMusicDisplay } |
@@ -51,6 +51,11 @@ export default function ScoreViewer({ file, tempo, onTempoChange }: ScoreViewerP
   const [analysis, setAnalysis] = useState<AnalysisStatus>({ kind: 'loading' })
   const [timeline, setTimeline] = useState<ReturnType<typeof mapMeasures> | null>(null)
   const [playback, setPlayback] = useState<PlaybackState>({ kind: 'ready', quarter: 0 })
+  const [repeatStart, setRepeatStart] = useState('1')
+  const [repeatEnd, setRepeatEnd] = useState<string>()
+  const measureCount = timeline?.length ?? 0
+  const repeatEndInput = repeatEnd ?? String(measureCount || '')
+  const repeatRange = timeline ? getRepeatRange(timeline, repeatStart, repeatEndInput) : undefined
   const [measureIndex, setMeasureIndex] = useState(0)
   const lastMeasure = timeline?.at(-1)
   const endQuarter = lastMeasure && lastMeasure.startQuarter + lastMeasure.durationQuarters
@@ -69,7 +74,7 @@ export default function ScoreViewer({ file, tempo, onTempoChange }: ScoreViewerP
     let previousIndex = -1
     const update = () => {
       const nowMs = performance.now()
-      const next = getPlaybackPosition(timeline, getPlaybackQuarter(playback, nowMs))
+      const next = getPlaybackPosition(timeline, getPlaybackQuarter(playback, nowMs), playback.repeat)
       const viewportHeight = scroll.clientHeight
       const target = sheet.offsetTop + next.scrollTop - viewportHeight / 3
       const limit = scroll.scrollHeight - viewportHeight
@@ -106,6 +111,12 @@ export default function ScoreViewer({ file, tempo, onTempoChange }: ScoreViewerP
     if (Number.isSafeInteger(nextBpm) && nextBpm > 0) {
       controlPlayback({ type: 'tempo', bpm: nextBpm })
     }
+  }
+
+  function changeRepeatRange(start: string, end: string) {
+    // 입력 도중 잘못된 범위가 생겨도 마지막 유효 구간에서 계속 연습할 수 있게 한다.
+    const range = timeline && getRepeatRange(timeline, start, end)
+    if (playback.repeat && range) controlPlayback({ type: 'repeat', range })
   }
 
   useEffect(() => {
@@ -285,6 +296,21 @@ export default function ScoreViewer({ file, tempo, onTempoChange }: ScoreViewerP
       </section>
       <PlayerControls tempo={tempo} onTempoChange={changeTempo} measureNumber={current && current.index + 1}
         state={playback.kind} canControl={canControl} validTempo={validTempo}
+        measureCount={measureCount} repeatStart={repeatStart} repeatEnd={repeatEndInput}
+        repeatEnabled={Boolean(playback.repeat)} validRepeat={Boolean(repeatRange)}
+        onRepeatStartChange={value => {
+          setRepeatStart(value)
+          changeRepeatRange(value, repeatEndInput)
+        }}
+        onRepeatEndChange={value => {
+          setRepeatEnd(value)
+          changeRepeatRange(repeatStart, value)
+        }}
+        onRepeatToggle={enabled => {
+          if (!enabled || repeatRange) {
+            controlPlayback({ type: 'repeat', range: enabled ? repeatRange : undefined })
+          }
+        }}
         onStart={() => { if (validTempo) controlPlayback({ type: 'start', bpm }) }}
         onPause={() => controlPlayback({ type: 'pause' })}
         onReset={() => controlPlayback({ type: 'reset' })} />
