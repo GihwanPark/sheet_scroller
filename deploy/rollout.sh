@@ -17,16 +17,32 @@ done
 
 sed "s|^BACKEND_IMAGE=.*$|BACKEND_IMAGE=$image|" .env > "$stage/env"
 
+check_https() {
+  curl --fail --silent --show-error --retry 5 --retry-all-errors --max-time 5 \
+    --connect-to "$api_host:443:127.0.0.1:443" "https://$api_host/api/health" \
+    | grep -Fx '{"status":"ok"}'
+}
+
+restore_previous() {
+  local file
+  for file in .env compose.yaml Caddyfile; do
+    cat "$stage/previous-${file#.}" > "$file" || return 1
+  done
+  docker compose up -d --wait --wait-timeout 120 &&
+    docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile &&
+    check_https
+}
+
 roll_back() {
   local status=$?
   if (( status == 0 )); then return; fi
   echo "Deployment failed. Restoring the previous configuration." >&2
-  set +e
-  for file in .env compose.yaml Caddyfile; do
-    cat "$stage/previous-${file#.}" > "$file"
-  done
-  docker compose up -d --wait --wait-timeout 120
-  docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
+  if restore_previous; then
+    echo "The previous deployment passed the local HTTPS health check." >&2
+  else
+    echo "Rollback failed. Check the EC2 deployment through Systems Manager." >&2
+  fi
+  exit "$status"
 }
 trap roll_back EXIT
 
@@ -38,7 +54,5 @@ docker compose run --rm --no-deps caddy caddy validate --config /etc/caddy/Caddy
 docker compose pull backend
 docker compose up -d --wait --wait-timeout 120
 docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
-curl --fail --silent --show-error --retry 5 --retry-all-errors --max-time 5 \
-  --connect-to "$api_host:443:127.0.0.1:443" "https://$api_host/api/health" \
-  | grep -Fx '{"status":"ok"}'
+check_https
 printf '\nDeployed %s\n' "$image"
