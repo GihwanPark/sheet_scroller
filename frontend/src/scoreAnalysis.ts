@@ -99,7 +99,6 @@ export function mapMeasures(display: OpenSheetMusicDisplay, surface: HTMLElement
   }
 
   const groups = new Set<SVGGElement>()
-  const signatures = new Set<string>()
   const origin = surface.getBoundingClientRect()
   const systemTops = new Map<(typeof graphics)[number][number]['ParentMusicSystem'], number>()
   let expectedStart = 0
@@ -119,6 +118,8 @@ export function mapMeasures(display: OpenSheetMusicDisplay, surface: HTMLElement
           [container.Timestamp.RealValue * 4, note.Length.RealValue * 4, note.isRest()],
         ),
       )),
+    ).sort(([leftOnset, leftLength, leftRest], [rightOnset, rightLength, rightRest]) =>
+      leftOnset - rightOnset || leftLength - rightLength || Number(leftRest) - Number(rightRest),
     )
     if (events.length !== rhythm.length || !events.every(([onset, duration, rest], eventIndex) =>
       sameQuarter(onset, rhythm[eventIndex][0]) && sameQuarter(duration, rhythm[eventIndex][1]) &&
@@ -126,10 +127,6 @@ export function mapMeasures(display: OpenSheetMusicDisplay, surface: HTMLElement
     )) {
       throw new Error(`마디 리듬 불일치 (${index})`)
     }
-    const signature = JSON.stringify(events)
-    if (signatures.has(signature)) throw new Error(`반복 리듬의 마디 순서 확인 불가 (${index})`)
-    signatures.add(signature)
-
     const row = graphics[index]
     if (row.length !== 1 || row[0]?.parentSourceMeasure !== source) {
       throw new Error(`그래픽 마디 참조 불일치 (${index})`)

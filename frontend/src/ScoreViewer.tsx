@@ -209,6 +209,8 @@ export default function ScoreViewer({ file, tempo, onTempoChange }: ScoreViewerP
         const display = new OpenSheetMusicDisplay(surface, {
           backend: 'svg',
           autoResize: false,
+          // 연속 쉼표 마디도 자동 스크롤과 구간 반복에서 각각 선택할 수 있어야 한다.
+          autoGenerateMultipleRestMeasuresFromRestMeasures: false,
           disableCursor: true,
         })
         osmd = display

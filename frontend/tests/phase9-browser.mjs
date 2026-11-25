@@ -158,9 +158,22 @@ try {
   })()`)
   assert.equal(visible, true)
 
-  // OSMD는 화음을 그릴 수 있지만 현재 분석기는 다성 입력을 지원하지 않는다.
-  const chord = '<note><chord/><unpitched><display-step>E</display-step><display-octave>5</display-octave></unpitched><duration>8</duration><type>whole</type></note>'
-  await upload('chord.musicxml', JSON.stringify(fourFour.replace('</note>', `</note>${chord}`)))
+  await width(1280)
+  await upload('drum-rhythm.mxl', await compressedScore(await fixture('drum-rhythm')))
+  await expect('동시 타격·성부 이동·잇단음표·연속 쉼표 마디 분석', ready(8))
+  const firstHighlight = await evaluate(`${highlight}.getAttribute('style')`)
+  await setNumber('.range-fields label:first-child input', '2')
+  await setNumber('.range-fields label:last-child input', '3')
+  await evaluate("document.querySelector('.repeat-toggle input').click()")
+  await click('시작')
+  await expect('복합 리듬 반복 시작과 강조 이동', `${measure} === 2 &&
+    ${highlight}.getAttribute('style') !== ${JSON.stringify(firstHighlight)}`)
+  await expect('잇단음표 마디 진행', `${measure} === 3`)
+  await expect('잇단음표 마디 끝에서 반복 시작점으로 복귀', `${measure} === 2`)
+
+  // OSMD가 그릴 수 있는 꾸밈음으로 분석 실패 후 보기 전용을 확인한다.
+  const grace = '<note><grace/><unpitched><display-step>E</display-step><display-octave>5</display-octave></unpitched><type>eighth</type></note>'
+  await upload('grace.musicxml', JSON.stringify(fourFour.replace('<note>', `${grace}<note>`)))
   await expect('8. 분석 실패 시 악보 보기 전용', `${status('보기 전용 · 서버에서 분석할 수 없는 악보 구조')} &&
     Boolean(${svg}) && ${button('시작')}.disabled && document.querySelector('.repeat-fields').disabled`)
 

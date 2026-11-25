@@ -89,6 +89,25 @@ class ScoreApiTests(unittest.TestCase):
         data = (PHASE / "fixtures" / "pickup.musicxml").read_bytes()
         self.assert_error(422, "UNSUPPORTED_SCORE", data.replace(b"<note>", b"<note><staff>2</staff>", 1))
 
+    def test_drum_chords_voices_and_tuplets(self):
+        data = (PHASE / "fixtures" / "drum-rhythm.musicxml").read_bytes()
+        status, body = post_score(data)
+        self.assertEqual(status, 200, body)
+        self.assertEqual(body["measureCount"], 8)
+        measures = body["measures"]
+        self.assertEqual([m["startQuarter"] for m in measures], list(range(0, 32, 4)))
+        self.assertEqual([m["durationQuarters"] for m in measures], [4] * 8)
+        self.assertEqual(measures[0]["rhythm"], [[0, 4, False], [0, 4, False]])
+        self.assertEqual(measures[1]["rhythm"], [[0, 2, False], [0, 4, False], [2, 2, True]])
+        self.assertEqual(measures[2]["rhythm"], [
+            [0, 1 / 3, False], [1 / 3, 1 / 3, False], [2 / 3, 1 / 3, False], [1, 3, True],
+        ])
+        self.assertEqual(measures[3]["rhythm"], measures[0]["rhythm"])
+        self.assertEqual([m["rhythm"] for m in measures[4:]], [[[0, 4, True]]] * 4)
+        self.assert_error(422, "UNSUPPORTED_SCORE", data.replace(
+            b"<backup><duration>12</duration>", b"<backup><duration>13</duration>", 1,
+        ))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -3,7 +3,7 @@ from math import isclose, isfinite
 from xml.etree.ElementTree import Element, TreeBuilder
 from xml.parsers import expat
 
-from music21 import exceptions21, stream
+from music21 import chord, exceptions21, stream
 from music21.musicxml.xmlToM21 import MusicXMLImporter
 from pydantic import BaseModel
 
@@ -77,15 +77,11 @@ def analyze_score(data: bytes) -> ScoreAnalysis:
     if not part_id or not source_measures:
         raise UnsupportedScore
 
-    # 음표와 쉼표를 순서대로 대조할 수 있는 단일 스태프·성부만 지원한다.
-    voices = {voice.text for voice in source_part.findall("measure/note/voice")}
+    # 단일 스태프에서 각 성부의 음표 위치를 마디 시간으로 비교한다.
     if (
-        len(voices) > 1
-        or any(node.text != "1" for node in source_part.findall("measure/attributes/staves"))
+        any(node.text != "1" for node in source_part.findall("measure/attributes/staves"))
         or any(node.text != "1" for node in source_part.findall("measure/note/staff"))
-        or any(source_part.find(f"measure/{path}") is not None for path in (
-            "backup", "forward", "note/chord", "note/grace", "note/time-modification",
-        ))
+        or source_part.find("measure/note/grace") is not None
     ):
         raise UnsupportedScore
 
@@ -112,7 +108,7 @@ def analyze_score(data: bytes) -> ScoreAnalysis:
             if len(declared_divisions) != 1:
                 raise UnsupportedScore
             for child in source:
-                if child.tag == "note":
+                if child.tag in {"note", "backup", "forward"}:
                     raise UnsupportedScore
                 if child.tag == "attributes" and child.find("divisions") is not None:
                     divisions = positive_number(declared_divisions[0].text)
@@ -124,27 +120,28 @@ def analyze_score(data: bytes) -> ScoreAnalysis:
         if not isfinite(duration) or duration <= 0 or not isclose(offset, start, rel_tol=0, abs_tol=1e-8):
             raise UnsupportedScore
 
-        # 원본과 대조한 뒤 [마디 내 시작 위치, 길이, 쉼표 여부]를 기록한다.
-        rhythm = []
-        onset = 0.0
-        notes = source.findall("note")
-        events = list(measure.notesAndRests)
-        if not notes or len(events) != len(notes):
-            raise UnsupportedScore
-        for event, note in zip(events, notes, strict=True):
-            event_offset = float(event.offset)
-            length = float(event.duration.quarterLength)
-            source_length = positive_number(note.findtext("duration")) / divisions
-            if (
-                not isfinite(length) or length <= 0
-                or not isclose(length, source_length, rel_tol=0, abs_tol=1e-8)
-                or not isclose(event_offset, onset, rel_tol=0, abs_tol=1e-8)
-                or event.isRest != (note.find("rest") is not None)
-            ):
-                raise UnsupportedScore
-            rhythm.append((event_offset, length, event.isRest))
-            onset += length
-        if not isclose(onset, duration, rel_tol=0, abs_tol=1e-8):
+        rhythm, source_duration = read_measure_rhythm(source, divisions)
+        events = []
+        for event in measure.flatten().notesAndRests:
+            notes = event.notes if isinstance(event, chord.ChordBase) else (event,)
+            for note in notes:
+                # 화음 안의 음은 같은 위치에 시작하지만 길이는 서로 다를 수 있다.
+                length = float(note.duration.quarterLength)
+                if not isfinite(length) or length <= 0:
+                    raise UnsupportedScore
+                events.append((float(event.offset), length, note.isRest))
+        events.sort()
+        if (
+            not rhythm or len(events) != len(rhythm)
+            or not isclose(source_duration, duration, rel_tol=0, abs_tol=1e-8)
+            or any(
+                event_rest != rest
+                or not isclose(event_offset, offset, rel_tol=0, abs_tol=1e-8)
+                or not isclose(event_length, length, rel_tol=0, abs_tol=1e-8)
+                for (event_offset, event_length, event_rest), (offset, length, rest)
+                in zip(events, rhythm, strict=True)
+            )
+        ):
             raise UnsupportedScore
 
         # index는 기보 순서이고, label은 중복될 수 있는 원본 마디 번호다.
@@ -157,6 +154,32 @@ def analyze_score(data: bytes) -> ScoreAnalysis:
     return ScoreAnalysis(
         measureCount=len(result), referencePart=part_id, measures=result, warnings=[],
     )
+
+
+def read_measure_rhythm(source: Element, divisions: float):
+    rhythm: list[tuple[float, float, bool]] = []
+    cursor = 0.0
+    end = 0.0
+    chord_start: float | None = None
+    for child in source:
+        if child.tag not in {"note", "backup", "forward"}:
+            continue
+        length = positive_number(child.findtext("duration"))
+        if child.tag == "note":
+            if child.find("chord") is None:
+                chord_start = cursor
+                cursor += length
+            if chord_start is None:
+                raise UnsupportedScore
+            rhythm.append((chord_start / divisions, length / divisions, child.find("rest") is not None))
+            end = max(end, chord_start + length)
+        else:
+            chord_start = None
+            cursor += length if child.tag == "forward" else -length
+            if cursor < 0:
+                raise UnsupportedScore
+            end = max(end, cursor)
+    return sorted(rhythm), end / divisions
 
 
 def positive_number(value: str | None) -> float:
