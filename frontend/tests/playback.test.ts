@@ -30,6 +30,7 @@ test('반복 범위는 1부터 시작하고 한 마디도 허용한다', () => {
   }
 })
 
+// 마지막 마디 종료 시각과 여러 바퀴를 건너뛴 시각을 검증하는 테스트.
 test('5~9마디 반복은 끝 경계와 지연 프레임에서도 구간 밖으로 진행하지 않는다', () => {
   const position = (time: number) =>
     getPlaybackPosition(longScore, getPlaybackQuarter(repeatRun, time), repeatRange)
@@ -72,6 +73,7 @@ test('범위 변경 시 안에 있으면 유지하고 밖에 있으면 시작 �
   assert.equal(restarted.quarter, 44)
 })
 
+// 마디 전환 경계를 가짜 시각으로 재현하기 위함.
 test('120 BPM에서 4/4 마디를 2초마다 전환하고 끝에서 마지막 마디를 유지한다', () => {
   assert.equal(positionAt(measures, 2_999).index, 0)
   assert.equal(positionAt(measures, 3_000).index, 1)

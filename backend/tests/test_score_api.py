@@ -43,6 +43,7 @@ class ScoreApiTests(unittest.TestCase):
         self.assertEqual(body["code"], code)
         self.assertTrue(body["message"])
 
+    # 박자와 못갖춘마디의 길이, 순서, 리듬이 API 응답에 그대로 담기는지 확인하는 테스트.
     def test_phase_2_scores(self):
         for name, durations in EXPECTED.items():
             with self.subTest(name=name):
@@ -74,6 +75,7 @@ class ScoreApiTests(unittest.TestCase):
             b'<!DOCTYPE score-partwise [<!ENTITY example "ignored">]><score-partwise/>',
         )
 
+    # 정확히 10 MiB는 허용하고 파일과 스트림 요청의 초과 입력을 거부하는 테스트.
     def test_size_limits(self):
         limit = 10 * 1024 * 1024
         data = (PHASE / "fixtures" / "pickup.musicxml").read_bytes()
