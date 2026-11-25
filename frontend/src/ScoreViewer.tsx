@@ -14,14 +14,28 @@ class ScoreInputError extends Error {}
 
 // ## 로컬 파일 크기와 XML 구조를 검사해 OSMD에 전달하는 기능
 async function readMusicXml(file: File) {
-  if (!/\.(musicxml|xml)$/i.test(file.name)) {
-    throw new ScoreInputError('.musicxml 또는 .xml 파일을 선택해 주세요.')
+  const limit = 10 * 1024 * 1024
+  if (!/\.(musicxml|xml|mxl)$/i.test(file.name)) {
+    throw new ScoreInputError('.musicxml, .xml 또는 .mxl 파일을 선택해 주세요.')
   }
-  if (file.size > 10 * 1024 * 1024) {
+  if (file.size > limit) {
     throw new ScoreInputError('파일 크기가 10 MiB를 초과합니다.')
   }
 
-  const xml = await file.text()
+  let xmlFile = file
+  if (/\.mxl$/i.test(file.name)) {
+    const { extractScore, ArchiveSizeError } = await import('./compressedScore')
+    try {
+      xmlFile = await extractScore(file, limit)
+    } catch (error) {
+      if (error instanceof ArchiveSizeError) {
+        throw new ScoreInputError('압축 해제한 XML 크기가 10 MiB를 초과합니다.')
+      }
+      throw new ScoreInputError('.mxl 파일에서 악보를 읽을 수 없습니다.')
+    }
+  }
+
+  const xml = await xmlFile.text()
   if (!xml.trim()) throw new ScoreInputError('파일이 비어 있습니다.')
   if (/<!ENTITY\b/i.test(xml)) {
     throw new ScoreInputError('엔터티 선언이 포함된 XML은 열 수 없습니다.')
@@ -37,7 +51,7 @@ async function readMusicXml(file: File) {
   if (!document.querySelector('part > measure')) {
     throw new ScoreInputError('악보에 표시할 마디가 없습니다.')
   }
-  return document
+  return { document, xmlFile }
 }
 
 type ScoreViewerProps = { file?: File; tempo: string; onTempoChange: (value: string) => void }
@@ -187,9 +201,9 @@ export default function ScoreViewer({ file, tempo, onTempoChange }: ScoreViewerP
 
     async function renderScore(file: File) {
       try {
-        const xml = await readMusicXml(file)
+        const { document, xmlFile } = await readMusicXml(file)
         if (!active) return
-        setValidatedFile(file)
+        setValidatedFile(xmlFile)
         const { OpenSheetMusicDisplay } = await import('opensheetmusicdisplay')
         if (!active) return
         const display = new OpenSheetMusicDisplay(surface, {
@@ -198,7 +212,7 @@ export default function ScoreViewer({ file, tempo, onTempoChange }: ScoreViewerP
           disableCursor: true,
         })
         osmd = display
-        await display.load(xml)
+        await display.load(document)
         if (!active) return
 
         function renderAtCurrentWidth() {
@@ -272,7 +286,7 @@ export default function ScoreViewer({ file, tempo, onTempoChange }: ScoreViewerP
             <div className="score-message">
               <span className="score-icon" aria-hidden="true">♫</span>
               <h3>첫 악보를 열어보세요</h3>
-              <p>지원 형식 .musicxml, .xml · 최대 10 MiB</p>
+              <p>지원 형식 .musicxml, .xml, .mxl · 최대 10 MiB</p>
             </div>
           )}
           {file && status.kind === 'loading' && (

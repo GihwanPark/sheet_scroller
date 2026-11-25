@@ -27,7 +27,7 @@ function App() {
             <input
               type="file"
               aria-label="MusicXML 악보 열기"
-              accept=".musicxml,.xml"
+              accept=".musicxml,.xml,.mxl"
               onChange={event => {
                 // ## 같은 파일을 다시 열어도 새 렌더링을 시작하는 기능
                 const file = event.currentTarget.files?.[0]

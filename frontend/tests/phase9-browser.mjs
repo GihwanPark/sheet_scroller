@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { setTimeout as delay } from 'node:timers/promises'
+import { TextReader, Uint8ArrayWriter, ZipWriter } from '@zip.js/zip.js'
 
 const appUrl = process.env.SCORE_APP_URL ?? 'http://127.0.0.1:5173'
 const debugUrl = process.env.SCORE_BROWSER_URL ?? 'http://127.0.0.1:9229'
@@ -62,6 +63,15 @@ async function expect(description, expression, timeout = 10000) {
 }
 
 const fixture = name => readFile(new URL(`fixtures/${name}.musicxml`, import.meta.url), 'utf8')
+
+async function compressedScore(xml, rootPath = 'scores/score.musicxml') {
+  const zip = new ZipWriter(new Uint8ArrayWriter(), { useWebWorkers: false })
+  await zip.add('META-INF/container.xml', new TextReader(
+    `<container><rootfiles><rootfile full-path="${rootPath}"/></rootfiles></container>`,
+  ))
+  await zip.add('scores/score.musicxml', new TextReader(xml))
+  return `Uint8Array.from(atob('${Buffer.from(await zip.close()).toString('base64')}'), byte => byte.charCodeAt(0))`
+}
 const svg = "document.querySelector('.score-surface svg')"
 const measure = "Number(document.querySelector('.position strong')?.textContent)"
 const button = label => `[...document.querySelectorAll('.transport button')].find(node => node.textContent === ${JSON.stringify(label)})`
@@ -106,6 +116,8 @@ try {
   </part>`)
   await upload('repeat.musicxml', JSON.stringify(tenMeasures))
   await expect('1. 4/4 악보 표시 및 10마디 분석', ready(10))
+  await upload('repeat.MXL', await compressedScore(tenMeasures))
+  await expect('1. 같은 악보의 MXL도 10마디 표시 및 재생 준비', ready(10))
   await click('시작')
   await expect('2. 120 BPM에서 첫 마디 표시', `${measure} === 1`)
   await delay(1200)
@@ -154,7 +166,9 @@ try {
 
   // 파일 오류마다 원인을 구별하고 재생을 막는 테스트.
   for (const [name, data, message] of [
-    ['bad.mxl', JSON.stringify(fourFour), '.musicxml 또는 .xml'],
+    ['bad.mxl', JSON.stringify(fourFour), '.mxl 파일에서 악보를 읽을 수 없습니다'],
+    ['missing.mxl', await compressedScore(fourFour, 'missing.musicxml'), '.mxl 파일에서 악보를 읽을 수 없습니다'],
+    ['large.mxl', await compressedScore('x'.repeat(10 * 1024 * 1024 + 1)), '압축 해제한 XML 크기가 10 MiB를 초과'],
     ['empty.musicxml', '""', '파일이 비어 있습니다'],
     ['large.musicxml', '"x".repeat(10 * 1024 * 1024 + 1)', '10 MiB를 초과'],
     ['broken.musicxml', '"<score-partwise"', 'XML 형식이 올바르지 않습니다'],
