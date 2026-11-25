@@ -8,6 +8,7 @@
 | --- | --- |
 | 프런트엔드 | `npm.cmd --prefix frontend run build`, `run lint`, `test` 통과. 재생 로직 11개 통과. 지연 로드되는 OSMD 청크는 1,454 kB(gzip 381 kB)로 Vite 크기 경고가 남는다. |
 | 로컬 백엔드 | Uvicorn을 127.0.0.1:8000에서 실행한 뒤 `backend/.venv/Scripts/python.exe -m unittest discover -s backend/tests -v` 6개 통과. `pip check` 통과. |
+| 로컬 Docker | Docker Desktop 시작 후 Engine 28.1.1 연결 확인. `docker build --tag sheet-scroller-backend:local ./backend` 통과. 이미지를 컨테이너로 실행해 `healthy` 상태와 HTTP API 테스트 6개를 확인했다. |
 | 배포된 백엔드 | `SCORE_TEST_URL`에 Actions의 공개 API 주소를 지정하고 같은 HTTP 테스트 6개 통과. 정상 4/4·3/4·6/8·못갖춘마디, 정확히 10 MiB인 파일과 그보다 큰 파일·스트림, 잘못된 입력의 오류 계약을 확인했다. |
 | 배포된 브라우저 | Edge 헤드리스에서 `SCORE_APP_URL=https://sheet-scroller.vercel.app`로 `node frontend/tests/phase9-browser.mjs` 실행. 수용 시나리오 1~10 및 분석·렌더링 독립 실패 통과. |
 | HTTPS와 CORS | EC2 HTTP는 HTTPS로 308 리다이렉트. 신뢰 체인과 IP SAN이 검증된 HTTPS에서 `/api/health` 200. Vercel 출처의 분석 preflight는 200과 정확한 허용 출처를 반환했고, 다른 출처는 400을 반환했다. |
@@ -38,6 +39,21 @@ OSMD는 파일 로드와 너비 변경 때 악보를 그린다. 리사이즈 이
 - OS 보안 업데이트는 AMI의 패키지 관리자 또는 SSM으로 적용하고 재부팅 후 Compose 상태와 공개 API를 확인한다. 단일 EC2가 복구 불가하면 기존 Elastic IP를 재연결할 수 있는 호스트에 SSM과 Compose를 구성한 뒤 정상 이미지 SHA와 설정으로 복구한다. 기존 인증서 볼륨을 복원할 수 없으면 Caddy가 새 인증서를 발급해야 한다. 업로드 파일과 분석 결과를 서버 백업에서 복구할 수 없으므로 사용자는 로컬 원본을 다시 연다.
 - 지원되는 MusicXML 구조와 보기 전용 조건은 [Phase 9 지원 한계](PHASE_9_TEST_RESULTS.md#지원-한계)를 따른다.
 
+## AWS 콘솔에서 확인할 항목
+
+1. 서울 리전(`ap-northeast-2`)의 **EC2 → Instances**에서 `Project=sheet-scroller` 인스턴스를 선택한다. **Security** 탭에서 연결된 모든 보안 그룹의 인바운드 규칙을 확인한다. 현재 설계에서 공개하는 포트는 TCP 80과 443이고, 운영 접속은 Session Manager를 사용한다. TCP 22·8000 또는 전체 포트 허용 규칙이 있는지 함께 본다. **Details**에서 IMDSv2가 `Required`인지, **Storage**에서 루트 볼륨 ID를 연 뒤 해당 EBS 볼륨이 `Encrypted`인지 확인한다.
+2. 인스턴스의 **Connect → Session Manager → Connect**로 접속해 아래 조회 명령을 실행한다. 백엔드가 `healthy`이고 Caddy가 실행 중인지 확인한다. Caddy 로그에서 인증서 발급·갱신 성공과 반복 오류를 확인한다. 최근 7일 로그에 기록이 없으면 갱신 이력은 미확인으로 남긴다. Amazon Linux 2023이면 `dnf check-release-update`로 더 최신 릴리스가 있는지 조회한다.
+
+   ```bash
+   cd /opt/sheet-scroller
+   sudo docker compose ps
+   sudo docker compose logs --since 30m --tail 100 backend
+   sudo docker compose logs --since 168h --tail 200 caddy
+   cat /etc/os-release
+   ```
+
+3. **Billing and Cost Management → Cost Explorer**에서 이번 달을 선택하고 `Unblended cost`를 `Usage type`으로 그룹화한다. 서울 리전의 인스턴스 사용량, EBS 볼륨 사용량, 공인 IPv4 사용량을 확인한다. 이번 달 수치는 진행 중인 비용이다.
+
 ## 미확인
 
-기존 배포의 핵심 기능은 통과했다. 이번 롤백 변경의 운영 적용과 EC2에서의 실제 복구는 검증 대기다. 로컬 Docker 빌드는 Docker Desktop Linux 엔진에 연결할 수 없어 실행하지 못했다. AWS CLI에 활성 자격 증명이 없어 보안 그룹 실설정, 호스트 로그·보안 업데이트 상태, 인증서 갱신 이력과 실청구를 확인하지 못했다.
+`main`의 Phase 10 커밋 `8bf25f8`에 대한 [백엔드 배포 실행](https://github.com/GihwanPark/sheet_scroller/actions/runs/45573807518)은 성공했다. 이 실행에서 새 스크립트로 EC2에 배포했고 외부 HTTPS 검사도 통과했다. 실패 시 이전 설정을 복구하는 분기는 로컬 모의 테스트로 검증했다. 운영 EC2에서 실패와 복구를 재현하는 검증은 남아 있다. AWS CLI에 활성 자격 증명이 없어 보안 그룹 실설정, 호스트 로그·보안 업데이트 상태, 인증서 갱신 이력과 실청구를 확인하지 못했다.
