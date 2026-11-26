@@ -50,3 +50,10 @@ Thumbs.db
 
 *.log
 npm-debug.log*
+
+# =========================
+# Project Files
+# =========================
+
+/GIT_HISTORY.txt
+/project.zip
