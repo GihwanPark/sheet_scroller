@@ -1,0 +1,37 @@
+import type { Analysis } from '../scoreAnalysis'
+
+// practice.musicxml의 music21 분석 결과.
+export default {"referencePart":"P1","measureCount":32,"warnings":[],"measures":[
+{"index":0,"label":"1","startQuarter":0.0,"durationQuarters":4.0,"rhythm":[[0.0,0.5,false],[0.5,0.5,false],[1.0,0.5,false],[1.5,0.5,false],[2.0,0.5,false],[2.5,0.5,false],[3.0,0.5,false],[3.5,0.5,false]]},
+{"index":1,"label":"2","startQuarter":4.0,"durationQuarters":4.0,"rhythm":[[0.0,0.5,false],[0.5,0.5,false],[1.0,0.5,false],[1.5,0.5,false],[2.0,0.5,false],[2.5,0.5,false],[3.0,0.5,false],[3.5,0.5,false]]},
+{"index":2,"label":"3","startQuarter":8.0,"durationQuarters":4.0,"rhythm":[[0.0,0.5,false],[0.5,0.5,false],[1.0,0.5,false],[1.5,0.5,false],[2.0,0.5,false],[2.5,0.5,false],[3.0,0.5,false],[3.5,0.5,false]]},
+{"index":3,"label":"4","startQuarter":12.0,"durationQuarters":4.0,"rhythm":[[0.0,0.5,false],[0.5,0.5,false],[1.0,0.5,false],[1.5,0.5,false],[2.0,0.5,false],[2.5,0.5,false],[3.0,0.5,false],[3.5,0.5,false]]},
+{"index":4,"label":"5","startQuarter":16.0,"durationQuarters":4.0,"rhythm":[[0.0,0.5,false],[0.5,0.5,false],[1.0,0.5,false],[1.5,0.5,false],[2.0,0.5,false],[2.5,0.5,false],[3.0,0.5,false],[3.5,0.5,false]]},
+{"index":5,"label":"6","startQuarter":20.0,"durationQuarters":4.0,"rhythm":[[0.0,0.5,false],[0.5,0.5,false],[1.0,0.5,false],[1.5,0.5,false],[2.0,0.5,false],[2.5,0.5,false],[3.0,0.5,false],[3.5,0.5,false]]},
+{"index":6,"label":"7","startQuarter":24.0,"durationQuarters":4.0,"rhythm":[[0.0,0.5,false],[0.5,0.5,false],[1.0,0.5,false],[1.5,0.5,false],[2.0,0.5,false],[2.5,0.5,false],[3.0,0.5,false],[3.5,0.5,false]]},
+{"index":7,"label":"8","startQuarter":28.0,"durationQuarters":4.0,"rhythm":[[0.0,0.5,false],[0.5,0.5,false],[1.0,0.5,false],[1.5,0.5,false],[2.0,0.5,false],[2.5,0.5,false],[3.0,0.5,false],[3.5,0.5,false]]},
+{"index":8,"label":"9","startQuarter":32.0,"durationQuarters":4.0,"rhythm":[[0.0,0.5,false],[0.5,0.5,false],[1.0,0.5,false],[1.5,0.5,false],[2.0,0.5,false],[2.5,0.5,false],[3.0,0.5,false],[3.5,0.5,false]]},
+{"index":9,"label":"10","startQuarter":36.0,"durationQuarters":4.0,"rhythm":[[0.0,0.5,false],[0.5,0.5,false],[1.0,0.5,false],[1.5,0.5,false],[2.0,0.5,false],[2.5,0.5,false],[3.0,0.5,false],[3.5,0.5,false]]},
+{"index":10,"label":"11","startQuarter":40.0,"durationQuarters":4.0,"rhythm":[[0.0,0.5,false],[0.5,0.5,false],[1.0,0.5,false],[1.5,0.5,false],[2.0,0.5,false],[2.5,0.5,false],[3.0,0.5,false],[3.5,0.5,false]]},
+{"index":11,"label":"12","startQuarter":44.0,"durationQuarters":4.0,"rhythm":[[0.0,0.5,false],[0.5,0.5,false],[1.0,0.5,false],[1.5,0.5,false],[2.0,0.5,false],[2.5,0.5,false],[3.0,0.5,false],[3.5,0.5,false]]},
+{"index":12,"label":"13","startQuarter":48.0,"durationQuarters":4.0,"rhythm":[[0.0,0.5,false],[0.5,0.5,false],[1.0,0.5,false],[1.5,0.5,false],[2.0,0.5,false],[2.5,0.5,false],[3.0,0.5,false],[3.5,0.5,false]]},
+{"index":13,"label":"14","startQuarter":52.0,"durationQuarters":4.0,"rhythm":[[0.0,0.5,false],[0.5,0.5,false],[1.0,0.5,false],[1.5,0.5,false],[2.0,0.5,false],[2.5,0.5,false],[3.0,0.5,false],[3.5,0.5,false]]},
+{"index":14,"label":"15","startQuarter":56.0,"durationQuarters":4.0,"rhythm":[[0.0,0.5,false],[0.5,0.5,false],[1.0,0.5,false],[1.5,0.5,false],[2.0,0.5,false],[2.5,0.5,false],[3.0,0.5,false],[3.5,0.5,false]]},
+{"index":15,"label":"16","startQuarter":60.0,"durationQuarters":4.0,"rhythm":[[0.0,0.5,false],[0.5,0.5,false],[1.0,0.5,false],[1.5,0.5,false],[2.0,0.5,false],[2.5,0.5,false],[3.0,0.5,false],[3.5,0.5,false]]},
+{"index":16,"label":"17","startQuarter":64.0,"durationQuarters":4.0,"rhythm":[[0.0,0.5,false],[0.5,0.5,false],[1.0,0.5,false],[1.5,0.5,false],[2.0,0.5,false],[2.5,0.5,false],[3.0,0.5,false],[3.5,0.5,false]]},
+{"index":17,"label":"18","startQuarter":68.0,"durationQuarters":4.0,"rhythm":[[0.0,0.5,false],[0.5,0.5,false],[1.0,0.5,false],[1.5,0.5,false],[2.0,0.5,false],[2.5,0.5,false],[3.0,0.5,false],[3.5,0.5,false]]},
+{"index":18,"label":"19","startQuarter":72.0,"durationQuarters":4.0,"rhythm":[[0.0,0.5,false],[0.5,0.5,false],[1.0,0.5,false],[1.5,0.5,false],[2.0,0.5,false],[2.5,0.5,false],[3.0,0.5,false],[3.5,0.5,false]]},
+{"index":19,"label":"20","startQuarter":76.0,"durationQuarters":4.0,"rhythm":[[0.0,0.5,false],[0.5,0.5,false],[1.0,0.5,false],[1.5,0.5,false],[2.0,0.5,false],[2.5,0.5,false],[3.0,0.5,false],[3.5,0.5,false]]},
+{"index":20,"label":"21","startQuarter":80.0,"durationQuarters":4.0,"rhythm":[[0.0,0.5,false],[0.5,0.5,false],[1.0,0.5,false],[1.5,0.5,false],[2.0,0.5,false],[2.5,0.5,false],[3.0,0.5,false],[3.5,0.5,false]]},
+{"index":21,"label":"22","startQuarter":84.0,"durationQuarters":4.0,"rhythm":[[0.0,0.5,false],[0.5,0.5,false],[1.0,0.5,false],[1.5,0.5,false],[2.0,0.5,false],[2.5,0.5,false],[3.0,0.5,false],[3.5,0.5,false]]},
+{"index":22,"label":"23","startQuarter":88.0,"durationQuarters":4.0,"rhythm":[[0.0,0.5,false],[0.5,0.5,false],[1.0,0.5,false],[1.5,0.5,false],[2.0,0.5,false],[2.5,0.5,false],[3.0,0.5,false],[3.5,0.5,false]]},
+{"index":23,"label":"24","startQuarter":92.0,"durationQuarters":4.0,"rhythm":[[0.0,0.5,false],[0.5,0.5,false],[1.0,0.5,false],[1.5,0.5,false],[2.0,0.5,false],[2.5,0.5,false],[3.0,0.5,false],[3.5,0.5,false]]},
+{"index":24,"label":"25","startQuarter":96.0,"durationQuarters":4.0,"rhythm":[[0.0,0.5,false],[0.5,0.5,false],[1.0,0.5,false],[1.5,0.5,false],[2.0,0.5,false],[2.5,0.5,false],[3.0,0.5,false],[3.5,0.5,false]]},
+{"index":25,"label":"26","startQuarter":100.0,"durationQuarters":4.0,"rhythm":[[0.0,0.5,false],[0.5,0.5,false],[1.0,0.5,false],[1.5,0.5,false],[2.0,0.5,false],[2.5,0.5,false],[3.0,0.5,false],[3.5,0.5,false]]},
+{"index":26,"label":"27","startQuarter":104.0,"durationQuarters":4.0,"rhythm":[[0.0,0.5,false],[0.5,0.5,false],[1.0,0.5,false],[1.5,0.5,false],[2.0,0.5,false],[2.5,0.5,false],[3.0,0.5,false],[3.5,0.5,false]]},
+{"index":27,"label":"28","startQuarter":108.0,"durationQuarters":4.0,"rhythm":[[0.0,0.5,false],[0.5,0.5,false],[1.0,0.5,false],[1.5,0.5,false],[2.0,0.5,false],[2.5,0.5,false],[3.0,0.5,false],[3.5,0.5,false]]},
+{"index":28,"label":"29","startQuarter":112.0,"durationQuarters":4.0,"rhythm":[[0.0,0.5,false],[0.5,0.5,false],[1.0,0.5,false],[1.5,0.5,false],[2.0,0.5,false],[2.5,0.5,false],[3.0,0.5,false],[3.5,0.5,false]]},
+{"index":29,"label":"30","startQuarter":116.0,"durationQuarters":4.0,"rhythm":[[0.0,0.5,false],[0.5,0.5,false],[1.0,0.5,false],[1.5,0.5,false],[2.0,0.5,false],[2.5,0.5,false],[3.0,0.5,false],[3.5,0.5,false]]},
+{"index":30,"label":"31","startQuarter":120.0,"durationQuarters":4.0,"rhythm":[[0.0,0.5,false],[0.5,0.5,false],[1.0,0.5,false],[1.5,0.5,false],[2.0,0.5,false],[2.5,0.5,false],[3.0,0.5,false],[3.5,0.5,false]]},
+{"index":31,"label":"32","startQuarter":124.0,"durationQuarters":4.0,"rhythm":[[0.0,0.5,false],[0.5,0.5,false],[1.0,0.5,false],[1.5,0.5,false],[2.0,0.5,false],[2.5,0.5,false],[3.0,0.5,false],[3.5,0.5,false]]}
+]} satisfies Analysis

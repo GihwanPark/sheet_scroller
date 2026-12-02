@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { OpenSheetMusicDisplay } from 'opensheetmusicdisplay'
 import PlayerControls from './PlayerControls'
 import { getPlaybackPosition, getPlaybackQuarter, getRepeatRange, updatePlayback, type PlaybackState } from './playback'
-import { AnalysisError, analyzeScore, mapMeasures } from './scoreAnalysis'
+import { AnalysisError, analyzeScore, mapMeasures, type Analysis } from './scoreAnalysis'
 
 type ScoreStatus = { kind: 'loading' } | { kind: 'ready'; display: OpenSheetMusicDisplay } |
   { kind: 'error'; message: string }
@@ -54,15 +54,16 @@ async function readMusicXml(file: File) {
   return { document, xmlFile }
 }
 
-type ScoreViewerProps = { file?: File; tempo: string; onTempoChange: (value: string) => void }
+type ScoreViewerProps = { file?: File; preparedAnalysis?: Analysis; tempo: string; onTempoChange: (value: string) => void }
 
-export default function ScoreViewer({ file, tempo, onTempoChange }: ScoreViewerProps) {
+export default function ScoreViewer({ file, preparedAnalysis, tempo, onTempoChange }: ScoreViewerProps) {
   const scrollRef = useRef<HTMLDivElement>(null)
   const surfaceRef = useRef<HTMLDivElement>(null)
   const [status, setStatus] = useState<ScoreStatus>({ kind: 'loading' })
   const [validatedFile, setValidatedFile] = useState<File>()
   const [attempt, setAttempt] = useState(0)
-  const [analysis, setAnalysis] = useState<AnalysisStatus>({ kind: 'loading' })
+  const [analysis, setAnalysis] = useState<AnalysisStatus>(preparedAnalysis
+    ? { kind: 'ready', result: preparedAnalysis } : { kind: 'loading' })
   const [timeline, setTimeline] = useState<ReturnType<typeof mapMeasures> | null>(null)
   const [playback, setPlayback] = useState<PlaybackState>({ kind: 'ready', quarter: 0 })
   const [repeatStart, setRepeatStart] = useState('1')
@@ -134,7 +135,7 @@ export default function ScoreViewer({ file, tempo, onTempoChange }: ScoreViewerP
   }
 
   useEffect(() => {
-    if (!validatedFile) return
+    if (preparedAnalysis || !validatedFile) return
     const controller = new AbortController()
     const timeout = AbortSignal.timeout(15000)
     const signal = AbortSignal.any([controller.signal, timeout])
@@ -159,7 +160,7 @@ export default function ScoreViewer({ file, tempo, onTempoChange }: ScoreViewerP
       },
     )
     return () => controller.abort()
-  }, [validatedFile, attempt])
+  }, [validatedFile, preparedAnalysis, attempt])
 
   useLayoutEffect(() => {
     const surface = surfaceRef.current

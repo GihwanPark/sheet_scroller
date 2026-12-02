@@ -98,14 +98,31 @@ function setNumber(selector, value) {
   })()`)
 }
 
-try {
+async function run() {
   console.log(`검증 대상: ${appUrl}`)
   await send('Page.bringToFront')
   await width(1280)
   await send('Network.enable')
   await send('Runtime.enable')
   await send('Page.navigate', { url: appUrl })
-  await expect('API 연결과 파일 입력 준비', "document.querySelector('.api-status')?.textContent.includes('API 연결 성공')")
+  await expect('파일 입력 준비', "Boolean(document.querySelector('input[type=file]'))")
+
+  await send('Network.setBlockedURLs', { urls: ['*/api/*'] })
+  await evaluate("document.querySelector('.sample-button').click()")
+  await expect('서버 없이 샘플 재생 준비', ready(32))
+  await click('시작')
+  await setNumber('.player > .field input', '1200')
+  await expect('샘플 BPM 변경과 자동 스크롤', `${measure} > 1 && document.querySelector('.score-body').scrollTop > 5`)
+  await setNumber('.range-fields label:first-child input', '2')
+  await setNumber('.range-fields label:last-child input', '3')
+  await evaluate("document.querySelector('.repeat-toggle input').click()")
+  await expect('샘플 반복 끝 마디', `${measure} === 3`)
+  await expect('샘플 반복 시작 마디로 복귀', `${measure} === 2`)
+  assert.equal(await evaluate("performance.getEntriesByType('resource').filter(r => new URL(r.name).pathname.startsWith('/api/')).length"), 0)
+  await click('초기화')
+  await setNumber('.player > .field input', '120')
+  if (process.argv.includes('--sample-only')) return
+  await send('Network.setBlockedURLs', { urls: [] })
 
   // 9마디에서 돌아오는 동작과 반복 해제 후 10마디 진행을 확인하기 위함.
   const fourFour = await fixture('four-four')
@@ -202,7 +219,7 @@ try {
   await send('Network.setBlockedURLs', { urls: ['*opensheetmusicdisplay*.js*'] })
   await send('Page.reload', { ignoreCache: true })
   await expect('렌더링 실패 테스트를 위한 새 화면 준비', `! ${svg} &&
-    document.querySelector('.api-status')?.textContent.includes('API 연결 성공')`)
+    Boolean(document.querySelector('input[type=file]'))`)
   analysisResponses.length = 0
   await upload('render-failure.musicxml', JSON.stringify(fourFour))
   await expect('렌더링 실패 안내 및 재생 비활성화', `document.querySelector('[role=alert]')?.textContent
@@ -211,6 +228,10 @@ try {
   while (!analysisResponses.includes(200) && Date.now() < responseDeadline) await delay(30)
   assert.ok(analysisResponses.includes(200), '렌더링 실패와 별개로 실제 분석 API는 200을 반환해야 한다')
   console.log('PASS 렌더링 실패와 독립적으로 분석 API HTTP 200')
+}
+
+try {
+  await run()
 } finally {
   socket.close()
   await fetch(`${debugUrl}/json/close/${tab.id}`)

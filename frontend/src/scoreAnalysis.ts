@@ -10,7 +10,7 @@ type Measure = {
   durationQuarters: number
   rhythm: RhythmEvent[]
 }
-type Analysis = {
+export type Analysis = {
   measureCount: number
   referencePart: string
   measures: Measure[]
